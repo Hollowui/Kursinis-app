@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { getClients } from './data/repository.js'
 import { recurringRuleRouter } from './routes/recurringRuleRoutes.js'
 import { transactionRouter } from './routes/transactionRoutes.js'
+import { authRouter } from './routes/authRoutes.js'
 
 export const app = express()
 const frontendDirectory = resolve(
@@ -28,6 +29,7 @@ app.get('/api/clients', async function getClientList(request, response) {
     })
 })
 
+app.use('/api/auth', authRouter)
 app.use('/api/transactions', transactionRouter)
 app.use('/api/recurring-rules', recurringRuleRouter)
 

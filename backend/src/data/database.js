@@ -1,4 +1,4 @@
- import dotenv from 'dotenv'
+import dotenv from 'dotenv'
 import mongoose from 'mongoose'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,7 +24,7 @@ export function isDatabaseConnected() {
     return mongoose.connection.readyState === 1
 }
 
- async function seedDemoUsers() {
+async function seedDemoUsers() {
      const demoPassword = process.env.DEMO_USER_PASSWORD
 
      if (!demoPassword) {
@@ -116,6 +116,7 @@ export async function seedDatabase() {
         },
         { upsert: true },
     )
+    
     await seedDemoUsers()
 
     const transactionCount = await Transaction.countDocuments()
