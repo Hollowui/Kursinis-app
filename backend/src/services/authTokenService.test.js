@@ -45,7 +45,7 @@ describe('authTokenService', function () {
             role: 'admin',
         })
 
-        const changedToken = token.slice(0, -1) + 'x'
+        const changedToken = token + 'x'
 
         expect(function verifyChangedToken() {
             verifyAccessToken(changedToken)
