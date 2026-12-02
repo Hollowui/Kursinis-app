@@ -39,6 +39,86 @@ header select {
   background: #fff;
 }
 
+.account-panel {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.account-panel > div {
+  display: grid;
+  gap: 3px;
+}
+
+.account-panel span {
+  color: #dbeafe;
+  font-size: 0.88rem;
+}
+
+.login-page {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 32px 0;
+}
+
+.login-card {
+  width: min(460px, 100%);
+  padding: 36px;
+  border: 1px solid #dbeafe;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.14);
+}
+
+.login-card h1 {
+  margin: 0 0 8px;
+  color: #172554;
+  font-size: 2rem;
+}
+
+.login-card > p:not(.eyebrow, .notice) {
+  margin: 0 0 24px;
+  color: #64748b;
+}
+
+.login-form {
+  grid-template-columns: 1fr;
+}
+
+.auth-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 5px;
+  border-radius: 10px;
+  background: #eff6ff;
+}
+
+.auth-switch button {
+  border-color: transparent;
+  color: #475569;
+  background: transparent;
+}
+
+.auth-switch button:hover,
+.auth-switch button.active {
+  color: #1d4ed8;
+  background: #fff;
+  transform: none;
+}
+
+.demo-users {
+  display: grid;
+  gap: 6px;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.88rem;
+}
+
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -206,6 +286,38 @@ button:disabled {
   background: #fff1f2;
 }
 
+.info {
+  border-color: #bfdbfe;
+  color: #1e3a8a;
+  background: #eff6ff;
+}
+
+.settings-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.checkbox-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 150px;
+  padding: 11px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.checkbox-option input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: #2563eb;
+}
+
 .empty {
   margin: 0;
   padding: 28px;
@@ -313,7 +425,8 @@ tbody tr:hover {
   }
 
   header,
-  .section-heading {
+  .section-heading,
+  .account-panel {
     align-items: stretch;
     flex-direction: column;
   }
@@ -337,7 +450,8 @@ tbody tr:hover {
 
   .filters,
   .generate-controls,
-  .bulk-actions {
+  .bulk-actions,
+  .settings-options {
     align-items: stretch;
     flex-direction: column;
   }

@@ -6,6 +6,8 @@ const clientSchema = new mongoose.Schema(
             type: String,
             required: true,
             trim: true,
+            minlength: 2,
+            maxlength: 100,
         },
         code: {
             type: String,
@@ -13,6 +15,13 @@ const clientSchema = new mongoose.Schema(
             unique: true,
             lowercase: true,
             trim: true,
+        },
+        settings: {
+            allowedRecurringFrequencies: {
+                type: [String],
+                enum: ['weekly', 'monthly', 'yearly'],
+                default: ['weekly', 'monthly', 'yearly'],
+            },
         },
     },
     {

@@ -2,10 +2,13 @@ import cors from 'cors'
 import express from 'express'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getClients } from './data/repository.js'
+import { clientRouter } from './routes/clientRoutes.js'
 import { recurringRuleRouter } from './routes/recurringRuleRoutes.js'
 import { transactionRouter } from './routes/transactionRoutes.js'
 import { authRouter } from './routes/authRoutes.js'
+import { userRouter } from './routes/userRoutes.js'
+import { budgetRouter } from './routes/budgetRoutes.js'
+import { reportRouter } from './routes/reportRoutes.js'
 
 export const app = express()
 const frontendDirectory = resolve(
@@ -23,13 +26,11 @@ app.get('/api/health', (request, response) => {
     })
 })
 
-app.get('/api/clients', async function getClientList(request, response) {
-    response.json({
-        clients: await getClients(),
-    })
-})
-
 app.use('/api/auth', authRouter)
+app.use('/api/client', clientRouter)
+app.use('/api/users', userRouter)
+app.use('/api/budgets', budgetRouter)
+app.use('/api/reports', reportRouter)
 app.use('/api/transactions', transactionRouter)
 app.use('/api/recurring-rules', recurringRuleRouter)
 

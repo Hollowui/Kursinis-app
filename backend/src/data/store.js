@@ -24,22 +24,45 @@ function createInitialTransactions() {
     ]
 }
 
-export const store = {
-    clients: [
+function createInitialClients() {
+    return [
         {
             id: CLIENT_A_ID,
             name: 'Klientas A',
+            code: 'client-a',
+            settings: {
+                allowedRecurringFrequencies: [
+                    'weekly',
+                    'monthly',
+                    'yearly',
+                ],
+            },
         },
         {
             id: CLIENT_B_ID,
             name: 'Klientas B',
+            code: 'client-b',
+            settings: {
+                allowedRecurringFrequencies: [
+                    'weekly',
+                    'monthly',
+                    'yearly',
+                ],
+            },
         },
-    ],
+    ]
+}
+
+export const store = {
+    clients: createInitialClients(),
+    budgets: [],
     transactions: createInitialTransactions(),
     recurringRules: [],
 }
 
 export function resetStore() {
+    store.clients = createInitialClients()
+    store.budgets = []
     store.transactions = createInitialTransactions()
     store.recurringRules = []
 }

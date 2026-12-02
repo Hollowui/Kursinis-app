@@ -11,6 +11,7 @@ import {
 const TEST_JWT_SECRET =
     'test-only-secret-with-more-than-32-characters'
 const ADMIN_USER_ID = '000000000000000000000010'
+const MEMBER_USER_ID = '000000000000000000000012'
 const VIEWER_USER_ID = '000000000000000000000011'
 
 function createAuthorization(userId, clientId, role) {
@@ -25,6 +26,7 @@ function createAuthorization(userId, clientId, role) {
 
 describe('klientų duomenų izoliacija', function () {
     let clientAAdminAuthorization
+    let clientAMemberAuthorization
     let clientAViewerAuthorization
     let clientBAdminAuthorization
 
@@ -39,6 +41,11 @@ describe('klientų duomenų izoliacija', function () {
             VIEWER_USER_ID,
             CLIENT_A_ID,
             'viewer',
+        )
+        clientAMemberAuthorization = createAuthorization(
+            MEMBER_USER_ID,
+            CLIENT_A_ID,
+            'member',
         )
         clientBAdminAuthorization = createAuthorization(
             ADMIN_USER_ID,
@@ -65,6 +72,21 @@ describe('klientų duomenų izoliacija', function () {
             .expect(401)
     })
 
+    test('registracija atmeta per trumpą slaptažodį', async function () {
+        const response = await request(app)
+            .post('/api/auth/register')
+            .send({
+                organizationName: 'Nauja organizacija',
+                email: 'admin@nauja.lt',
+                password: 'trumpas',
+            })
+            .expect(400)
+
+        expect(response.body.error).toBe(
+            'Slaptažodis turi būti 8–72 simbolių',
+        )
+    })
+
     test('viewer gali skaityti, bet negali kurti operacijos', async function () {
         await request(app)
             .get('/api/transactions')
@@ -83,8 +105,58 @@ describe('klientų duomenų izoliacija', function () {
             .expect(403)
 
         expect(response.body.error).toBe(
-            'Šiam veiksmui reikalinga administratoriaus rolė',
+            'Šiam veiksmui reikalinga administratoriaus arba nario rolė',
         )
+    })
+
+    test('member valdo finansus, bet ne organizaciją', async function () {
+        await request(app)
+            .post('/api/transactions')
+            .set('authorization', clientAMemberAuthorization)
+            .send({
+                type: 'expense',
+                amountCents: 1000,
+                category: 'Testas',
+                date: '2026-11-10',
+            })
+            .expect(201)
+
+        await request(app)
+            .put('/api/budgets')
+            .set('authorization', clientAMemberAuthorization)
+            .send({
+                month: '2026-11',
+                category: 'Maistas',
+                limitCents: 20000,
+            })
+            .expect(200)
+
+        await request(app)
+            .patch('/api/client/settings')
+            .set('authorization', clientAMemberAuthorization)
+            .send({
+                allowedRecurringFrequencies: ['monthly'],
+            })
+            .expect(403)
+
+        await request(app)
+            .get('/api/users')
+            .set('authorization', clientAMemberAuthorization)
+            .expect(403)
+    })
+
+    test('viewer gali skaityti biudžetus ir ataskaitas', async function () {
+        await request(app)
+            .get('/api/budgets?month=2026-11')
+            .set('authorization', clientAViewerAuthorization)
+            .expect(200)
+
+        const response = await request(app)
+            .get('/api/reports/monthly?month=2026-11')
+            .set('authorization', clientAViewerAuthorization)
+            .expect(200)
+
+        expect(response.body.report.expenseCents).toBe(4500)
     })
 
     test('klientui grąžina tik jo operacijas', async function () {
@@ -341,5 +413,70 @@ describe('klientų duomenų izoliacija', function () {
 
         expect(clientARulesResponse.body.recurringRules.length).toBe(0)
         expect(clientBRulesResponse.body.recurringRules.length).toBe(1)
+    })
+
+    test('viewer gali peržiūrėti kliento nustatymus', async function () {
+        const response = await request(app)
+            .get('/api/client/settings')
+            .set('authorization', clientAViewerAuthorization)
+            .expect(200)
+
+        expect(
+            response.body.settings.allowedRecurringFrequencies,
+        ).toEqual(['weekly', 'monthly', 'yearly'])
+    })
+
+    test('viewer negali pakeisti kliento nustatymų', async function () {
+        await request(app)
+            .patch('/api/client/settings')
+            .set('authorization', clientAViewerAuthorization)
+            .send({
+                allowedRecurringFrequencies: ['monthly'],
+            })
+            .expect(403)
+    })
+
+    test('kliento nustatymas keičia tik jo taisyklių kūrimą', async function () {
+        await request(app)
+            .patch('/api/client/settings')
+            .set('authorization', clientAAdminAuthorization)
+            .send({
+                allowedRecurringFrequencies: ['monthly'],
+            })
+            .expect(200)
+
+        const weeklyRule = {
+            type: 'expense',
+            amountCents: 1000,
+            category: 'Testas',
+            frequency: 'weekly',
+            startDate: '2026-11-01',
+        }
+
+        await request(app)
+            .post('/api/recurring-rules')
+            .set('authorization', clientAAdminAuthorization)
+            .send(weeklyRule)
+            .expect(400)
+
+        await request(app)
+            .post('/api/recurring-rules')
+            .set('authorization', clientBAdminAuthorization)
+            .send(weeklyRule)
+            .expect(201)
+    })
+
+    test('neleidžia išjungti visų pasikartojimo dažnių', async function () {
+        const response = await request(app)
+            .patch('/api/client/settings')
+            .set('authorization', clientAAdminAuthorization)
+            .send({
+                allowedRecurringFrequencies: [],
+            })
+            .expect(400)
+
+        expect(response.body.error).toBe(
+            'Pasirinkite bent vieną leidžiamą dažnį',
+        )
     })
 })

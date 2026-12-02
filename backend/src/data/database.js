@@ -25,54 +25,54 @@ export function isDatabaseConnected() {
 }
 
 async function seedDemoUsers() {
-     const demoPassword = process.env.DEMO_USER_PASSWORD
+    const demoPassword = process.env.DEMO_USER_PASSWORD
 
-     if (!demoPassword) {
-         throw new Error(
-             'MongoDB režimui būtinas DEMO_USER_PASSWORD',
-         )
-     }
+    if (!demoPassword) {
+        throw new Error(
+            'MongoDB režimui būtinas DEMO_USER_PASSWORD',
+        )
+    }
 
-     const passwordHash = await bcrypt.hash(demoPassword, 10)
+    const passwordHash = await bcrypt.hash(demoPassword, 10)
 
-     const demoUsers = [
-         {
-             clientId: CLIENT_A_ID,
-             email: 'admin-a@budget.local',
-             role: 'admin',
-         },
-         {
-             clientId: CLIENT_A_ID,
-             email: 'viewer-a@budget.local',
-             role: 'viewer',
-         },
-         {
-             clientId: CLIENT_B_ID,
-             email: 'admin-b@budget.local',
-             role: 'admin',
-         },
-     ]
+    const demoUsers = [
+        {
+            clientId: CLIENT_A_ID,
+            email: 'admin-a@budget.local',
+            role: 'admin',
+        },
+        {
+            clientId: CLIENT_A_ID,
+            email: 'viewer-a@budget.local',
+            role: 'viewer',
+        },
+        {
+            clientId: CLIENT_B_ID,
+            email: 'admin-b@budget.local',
+            role: 'admin',
+        },
+    ]
 
-     for (const userData of demoUsers) {
-         await User.updateOne(
-             {
-                 email: userData.email,
-             },
-             {
-                 $setOnInsert: {
-                     clientId: userData.clientId,
-                     email: userData.email,
-                     passwordHash: passwordHash,
-                     role: userData.role,
-                     active: true,
-                 },
-             },
-             {
-                 upsert: true,
-             },
-         )
-     }
- }
+    for (const userData of demoUsers) {
+        await User.updateOne(
+            {
+                email: userData.email,
+            },
+            {
+                $setOnInsert: {
+                    clientId: userData.clientId,
+                    email: userData.email,
+                    passwordHash: passwordHash,
+                    role: userData.role,
+                    active: true,
+                },
+            },
+            {
+                upsert: true,
+            },
+        )
+    }
+}
 
 export async function connectDatabase() {
     const databaseUri = process.env.MONGODB_URI
@@ -116,7 +116,24 @@ export async function seedDatabase() {
         },
         { upsert: true },
     )
-    
+
+    await Client.updateMany(
+        {
+            'settings.allowedRecurringFrequencies': {
+                $exists: false,
+            },
+        },
+        {
+            $set: {
+                'settings.allowedRecurringFrequencies': [
+                    'weekly',
+                    'monthly',
+                    'yearly',
+                ],
+            },
+        },
+    )
+
     await seedDemoUsers()
 
     const transactionCount = await Transaction.countDocuments()

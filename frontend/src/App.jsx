@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import {
+  apiRequest,
+  clearSession,
+  readSession,
+  saveSession,
+} from './api.js'
 
 const initialRecurringForm = {
   type: 'expense',
@@ -11,6 +17,22 @@ const initialRecurringForm = {
   endDate: '',
 }
 
+const initialLoginForm = {
+  email: 'admin-a@budget.local',
+  password: '',
+}
+
+const initialRegistrationForm = {
+  organizationName: '',
+  email: '',
+  password: '',
+  passwordConfirmation: '',
+}
+
+const initialClientSettings = {
+  allowedRecurringFrequencies: [],
+}
+
 function createEmptyTransactionForm() {
   return {
     type: 'expense',
@@ -19,22 +41,6 @@ function createEmptyTransactionForm() {
     description: '',
     date: new Date().toISOString().slice(0, 10),
   }
-}
-
-async function apiRequest(path, options) {
-  const requestOptions = options || {}
-  const response = await fetch(path, requestOptions)
-  let data = null
-
-  if (response.status !== 204) {
-    data = await response.json()
-  }
-
-  if (!response.ok) {
-    throw new Error(data.error || 'Užklausa nepavyko')
-  }
-
-  return data
 }
 
 function formatMoney(amountCents) {
@@ -66,10 +72,18 @@ function calculateSummary(transactions) {
 }
 
 function App() {
-  const [clients, setClients] = useState([])
-  const [clientId, setClientId] = useState('')
+  const [session, setSession] = useState(readSession)
+  const [authMode, setAuthMode] = useState('login')
+  const [loginForm, setLoginForm] = useState(initialLoginForm)
+  const [registrationForm, setRegistrationForm] = useState(
+    initialRegistrationForm,
+  )
+  const [authError, setAuthError] = useState('')
   const [rules, setRules] = useState([])
   const [transactions, setTransactions] = useState([])
+  const [clientSettings, setClientSettings] = useState(
+    initialClientSettings,
+  )
   const [recurringForm, setRecurringForm] = useState(initialRecurringForm)
   const [transactionForm, setTransactionForm] = useState(
     createEmptyTransactionForm(),
@@ -82,53 +96,141 @@ function App() {
   const [categoryFilter, setCategoryFilter] = useState('')
   const [selectedTransactionIds, setSelectedTransactionIds] = useState([])
 
-  useEffect(function loadClients() {
-    apiRequest('/api/clients')
-      .then(function saveClients(data) {
-        setClients(data.clients)
-
-        if (data.clients.length > 0) {
-          setClientId(data.clients[0].id)
-        }
-      })
-      .catch(function showError(requestError) {
-        setError(requestError.message)
-      })
-  }, [])
-
   useEffect(function loadSelectedClientData() {
-    if (!clientId) {
+    if (!session) {
       return
     }
 
-    const headers = {
-      'x-client-id': clientId,
-    }
-
     Promise.all([
-      apiRequest('/api/recurring-rules', { headers: headers }),
-      apiRequest('/api/transactions', { headers: headers }),
+      apiRequest('/api/recurring-rules'),
+      apiRequest('/api/transactions'),
+      apiRequest('/api/client/settings'),
     ])
       .then(function saveClientData(responses) {
         const rulesData = responses[0]
         const transactionsData = responses[1]
+        const settingsData = responses[2]
 
         setRules(rulesData.recurringRules)
         setTransactions(transactionsData.transactions)
+        setClientSettings(settingsData.settings)
+
+        setRecurringForm(function updateFrequency(currentForm) {
+          if (
+            settingsData.settings.allowedRecurringFrequencies.includes(
+              currentForm.frequency,
+            )
+          ) {
+            return currentForm
+          }
+
+          return {
+            ...currentForm,
+            frequency:
+              settingsData.settings.allowedRecurringFrequencies[0],
+          }
+        })
+
         setError('')
       })
       .catch(function showError(requestError) {
         setError(requestError.message)
       })
-  }, [clientId])
+  }, [session])
 
-  function changeClient(event) {
-    setClientId(event.target.value)
+  function changeLoginForm(event) {
+    const fieldName = event.target.name
+    const fieldValue = event.target.value
+
+    setLoginForm(function updateLoginForm(currentForm) {
+      return {
+        ...currentForm,
+        [fieldName]: fieldValue,
+      }
+    })
+  }
+
+  function changeRegistrationForm(event) {
+    const fieldName = event.target.name
+    const fieldValue = event.target.value
+
+    setRegistrationForm(function updateRegistrationForm(currentForm) {
+      return {
+        ...currentForm,
+        [fieldName]: fieldValue,
+      }
+    })
+  }
+
+  function changeAuthMode(event) {
+    setAuthMode(event.currentTarget.dataset.authMode)
+    setAuthError('')
+  }
+
+  async function submitLogin(event) {
+    event.preventDefault()
+    setAuthError('')
+
+    try {
+      const result = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(loginForm),
+      })
+
+      saveSession(result)
+      setSession(result)
+      setLoginForm(initialLoginForm)
+    } catch (requestError) {
+      setAuthError(requestError.message)
+    }
+  }
+
+  async function submitRegistration(event) {
+    event.preventDefault()
+    setAuthError('')
+
+    if (
+      registrationForm.password !==
+      registrationForm.passwordConfirmation
+    ) {
+      setAuthError('Pakartotas slaptažodis nesutampa')
+      return
+    }
+
+    try {
+      const result = await apiRequest('/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          organizationName: registrationForm.organizationName,
+          email: registrationForm.email,
+          password: registrationForm.password,
+        }),
+      })
+
+      saveSession(result)
+      setSession(result)
+      setRegistrationForm(initialRegistrationForm)
+    } catch (requestError) {
+      setAuthError(requestError.message)
+    }
+  }
+
+  function logout() {
+    clearSession()
+    setSession(null)
+    setRules([])
+    setTransactions([])
+    setClientSettings(initialClientSettings)
+    setSelectedTransactionIds([])
+    setEditingTransactionId('')
     setMessage('')
     setError('')
-    setEditingTransactionId('')
-    setTransactionForm(createEmptyTransactionForm())
-    setSelectedTransactionIds([])
   }
 
   function changeRecurringForm(event) {
@@ -168,13 +270,9 @@ function App() {
   }
 
   async function reloadClientData() {
-    const headers = {
-      'x-client-id': clientId,
-    }
-
     const responses = await Promise.all([
-      apiRequest('/api/recurring-rules', { headers: headers }),
-      apiRequest('/api/transactions', { headers: headers }),
+      apiRequest('/api/recurring-rules'),
+      apiRequest('/api/transactions'),
     ])
 
     const rulesData = responses[0]
@@ -214,7 +312,6 @@ function App() {
         method: requestMethod,
         headers: {
           'content-type': 'application/json',
-          'x-client-id': clientId,
         },
         body: JSON.stringify(requestBody),
       })
@@ -275,9 +372,6 @@ function App() {
     try {
       await apiRequest('/api/transactions/' + transactionId, {
         method: 'DELETE',
-        headers: {
-          'x-client-id': clientId,
-        },
       })
 
       await reloadClientData()
@@ -345,7 +439,6 @@ function App() {
         method: 'DELETE',
         headers: {
           'content-type': 'application/json',
-          'x-client-id': clientId,
         },
         body: JSON.stringify({
           transactionIds: selectedTransactionIds,
@@ -378,9 +471,6 @@ function App() {
         '/api/recurring-rules/' + ruleId + '/transactions',
         {
           method: 'DELETE',
-          headers: {
-            'x-client-id': clientId,
-          },
         },
       )
 
@@ -409,9 +499,6 @@ function App() {
     try {
       await apiRequest('/api/recurring-rules/' + ruleId, {
         method: 'DELETE',
-        headers: {
-          'x-client-id': clientId,
-        },
       })
 
       await reloadClientData()
@@ -446,7 +533,6 @@ function App() {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-client-id': clientId,
         },
         body: JSON.stringify(requestBody),
       })
@@ -469,7 +555,6 @@ function App() {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            'x-client-id': clientId,
           },
           body: JSON.stringify({
             throughDate: throughDate,
@@ -491,13 +576,67 @@ function App() {
     }
   }
 
-  function renderClientOption(client) {
-    return (
-      <option key={client.id} value={client.id}>
-        {client.name}
-      </option>
-    )
+  function changeAllowedFrequency(event) {
+    const frequency = event.target.value
+    const checked = event.target.checked
+
+    setClientSettings(function updateSettings(currentSettings) {
+      const currentFrequencies =
+        currentSettings.allowedRecurringFrequencies
+      let updatedFrequencies
+
+      if (checked) {
+        updatedFrequencies = currentFrequencies.concat(frequency)
+      } else {
+        updatedFrequencies = currentFrequencies.filter(
+          function keepFrequency(currentFrequency) {
+            return currentFrequency !== frequency
+          },
+        )
+      }
+
+      return {
+        allowedRecurringFrequencies: updatedFrequencies,
+      }
+    })
   }
+
+  async function saveClientSettings() {
+    setMessage('')
+    setError('')
+
+    try {
+      const result = await apiRequest('/api/client/settings', {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(clientSettings),
+      })
+
+      setClientSettings(result.settings)
+
+      if (
+        !result.settings.allowedRecurringFrequencies.includes(
+          recurringForm.frequency,
+        )
+      ) {
+        setRecurringForm(function updateFrequency(currentForm) {
+          return {
+            ...currentForm,
+            frequency:
+              result.settings.allowedRecurringFrequencies[0],
+          }
+        })
+      }
+
+      setMessage('Kliento nustatymai išsaugoti.')
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  const isAdmin = session && session.user.role === 'admin'
 
   function renderRuleRow(rule) {
     return (
@@ -506,26 +645,28 @@ function App() {
         <td>{formatMoney(rule.amountCents)}</td>
         <td>{rule.frequency}</td>
         <td>{rule.nextOccurrenceDate}</td>
-        <td>
-          <div className="row-actions">
-            <button
-              className="text-button danger-button"
-              type="button"
-              data-rule-id={rule.id}
-              onClick={removeRuleTransactions}
-            >
-              Trinti operacijas
-            </button>
-            <button
-              className="text-button danger-button"
-              type="button"
-              data-rule-id={rule.id}
-              onClick={removeRecurringRule}
-            >
-              Trinti taisyklę
-            </button>
-          </div>
-        </td>
+        {isAdmin && (
+          <td>
+            <div className="row-actions">
+              <button
+                className="text-button danger-button"
+                type="button"
+                data-rule-id={rule.id}
+                onClick={removeRuleTransactions}
+              >
+                Trinti operacijas
+              </button>
+              <button
+                className="text-button danger-button"
+                type="button"
+                data-rule-id={rule.id}
+                onClick={removeRecurringRule}
+              >
+                Trinti taisyklę
+              </button>
+            </div>
+          </td>
+        )}
       </tr>
     )
   }
@@ -545,41 +686,45 @@ function App() {
 
     return (
       <tr key={transaction.id}>
-        <td>
-          <input
-            className="selection-checkbox"
-            type="checkbox"
-            aria-label="Pažymėti operaciją"
-            data-transaction-id={transaction.id}
-            checked={selectedTransactionIds.includes(transaction.id)}
-            onChange={toggleTransactionSelection}
-          />
-        </td>
+        {isAdmin && (
+          <td>
+            <input
+              className="selection-checkbox"
+              type="checkbox"
+              aria-label="Pažymėti operaciją"
+              data-transaction-id={transaction.id}
+              checked={selectedTransactionIds.includes(transaction.id)}
+              onChange={toggleTransactionSelection}
+            />
+          </td>
+        )}
         <td>{transactionDate}</td>
         <td>{transactionType}</td>
         <td>{transaction.category}</td>
         <td>{description}</td>
         <td>{formatMoney(transaction.amountCents)}</td>
-        <td>
-          <div className="row-actions">
-            <button
-              className="text-button"
-              type="button"
-              data-transaction-id={transaction.id}
-              onClick={startEditingTransaction}
-            >
-              Redaguoti
-            </button>
-            <button
-              className="text-button danger-button"
-              type="button"
-              data-transaction-id={transaction.id}
-              onClick={removeTransaction}
-            >
-              Trinti
-            </button>
-          </div>
-        </td>
+        {isAdmin && (
+          <td>
+            <div className="row-actions">
+              <button
+                className="text-button"
+                type="button"
+                data-transaction-id={transaction.id}
+                onClick={startEditingTransaction}
+              >
+                Redaguoti
+              </button>
+              <button
+                className="text-button danger-button"
+                type="button"
+                data-transaction-id={transaction.id}
+                onClick={removeTransaction}
+              >
+                Trinti
+              </button>
+            </div>
+          </td>
+        )}
       </tr>
     )
   }
@@ -602,12 +747,150 @@ function App() {
               <th>Suma</th>
               <th>Dažnis</th>
               <th>Kita data</th>
-              <th>Veiksmai</th>
+              {isAdmin && <th>Veiksmai</th>}
             </tr>
           </thead>
           <tbody>{rules.map(renderRuleRow)}</tbody>
         </table>
       </div>
+    )
+  }
+
+  if (!session) {
+    return (
+      <main className="login-page">
+        <section className="login-card">
+          <p className="eyebrow">Budget Tracker SaaS</p>
+          <h1>
+            {authMode === 'login' ? 'Prisijungimas' : 'Registracija'}
+          </h1>
+          <p>
+            {authMode === 'login'
+              ? 'Prisijunkite savo organizacijos naudotoju.'
+              : 'Sukurkite organizaciją ir administratoriaus paskyrą.'}
+          </p>
+
+          <div className="auth-switch">
+            <button
+              className={authMode === 'login' ? 'active' : ''}
+              type="button"
+              data-auth-mode="login"
+              onClick={changeAuthMode}
+            >
+              Prisijungti
+            </button>
+            <button
+              className={authMode === 'register' ? 'active' : ''}
+              type="button"
+              data-auth-mode="register"
+              onClick={changeAuthMode}
+            >
+              Registruotis
+            </button>
+          </div>
+
+          {authError && (
+            <p className="notice error">{authError}</p>
+          )}
+
+          {authMode === 'login' && (
+            <form className="login-form" onSubmit={submitLogin}>
+              <label>
+                El. paštas
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={loginForm.email}
+                  onChange={changeLoginForm}
+                />
+              </label>
+
+              <label>
+                Slaptažodis
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={loginForm.password}
+                  onChange={changeLoginForm}
+                />
+              </label>
+
+              <button type="submit">Prisijungti</button>
+            </form>
+          )}
+
+          {authMode === 'register' && (
+            <form className="login-form" onSubmit={submitRegistration}>
+              <label>
+                Organizacijos pavadinimas
+                <input
+                  name="organizationName"
+                  minLength="2"
+                  maxLength="100"
+                  required
+                  value={registrationForm.organizationName}
+                  onChange={changeRegistrationForm}
+                />
+              </label>
+
+              <label>
+                El. paštas
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={registrationForm.email}
+                  onChange={changeRegistrationForm}
+                />
+              </label>
+
+              <label>
+                Slaptažodis
+                <input
+                  name="password"
+                  type="password"
+                  minLength="8"
+                  maxLength="72"
+                  autoComplete="new-password"
+                  required
+                  value={registrationForm.password}
+                  onChange={changeRegistrationForm}
+                />
+              </label>
+
+              <label>
+                Pakartokite slaptažodį
+                <input
+                  name="passwordConfirmation"
+                  type="password"
+                  minLength="8"
+                  maxLength="72"
+                  autoComplete="new-password"
+                  required
+                  value={registrationForm.passwordConfirmation}
+                  onChange={changeRegistrationForm}
+                />
+              </label>
+
+              <button type="submit">Sukurti paskyrą</button>
+            </form>
+          )}
+
+          {authMode === 'login' && (
+            <div className="demo-users">
+              <strong>Demonstraciniai naudotojai</strong>
+              <span>admin-a@budget.local – administratorius</span>
+              <span>viewer-a@budget.local – peržiūra</span>
+              <span>admin-b@budget.local – administratorius</span>
+            </div>
+          )}
+        </section>
+      </main>
     )
   }
 
@@ -636,12 +919,22 @@ function App() {
           <p>Asmeninių finansų ir periodinių operacijų prototipas</p>
         </div>
 
-        <label>
-          Aktyvus klientas
-          <select value={clientId} onChange={changeClient}>
-            {clients.map(renderClientOption)}
-          </select>
-        </label>
+        <div className="account-panel">
+          <div>
+            <strong>{session.user.client.name}</strong>
+            <span>{session.user.email}</span>
+            <span>
+              Rolė: {isAdmin ? 'administratorius' : 'peržiūra'}
+            </span>
+          </div>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={logout}
+          >
+            Atsijungti
+          </button>
+        </div>
       </header>
 
       {message && (
@@ -667,7 +960,69 @@ function App() {
         </article>
       </div>
 
+      {!isAdmin && (
+        <p className="notice info">
+          Turite peržiūros rolę. Galite matyti duomenis, tačiau negalite
+          jų kurti, keisti ar trinti.
+        </p>
+      )}
+
       <section className="panel">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Kliento konfigūracija</p>
+            <h2>Leidžiami periodinių taisyklių dažniai</h2>
+            <p>Nustatymas galioja tik {session.user.client.name}.</p>
+          </div>
+          {isAdmin && (
+            <button type="button" onClick={saveClientSettings}>
+              Išsaugoti nustatymus
+            </button>
+          )}
+        </div>
+
+        <div className="settings-options">
+          <label className="checkbox-option">
+            <input
+              type="checkbox"
+              value="weekly"
+              checked={clientSettings.allowedRecurringFrequencies.includes(
+                'weekly',
+              )}
+              disabled={!isAdmin}
+              onChange={changeAllowedFrequency}
+            />
+            Kas savaitę
+          </label>
+          <label className="checkbox-option">
+            <input
+              type="checkbox"
+              value="monthly"
+              checked={clientSettings.allowedRecurringFrequencies.includes(
+                'monthly',
+              )}
+              disabled={!isAdmin}
+              onChange={changeAllowedFrequency}
+            />
+            Kas mėnesį
+          </label>
+          <label className="checkbox-option">
+            <input
+              type="checkbox"
+              value="yearly"
+              checked={clientSettings.allowedRecurringFrequencies.includes(
+                'yearly',
+              )}
+              disabled={!isAdmin}
+              onChange={changeAllowedFrequency}
+            />
+            Kas metus
+          </label>
+        </div>
+      </section>
+
+      {isAdmin && (
+        <section className="panel">
         <div className="section-heading">
           <div>
             <p className="eyebrow">Kasdienės operacijos</p>
@@ -744,13 +1099,15 @@ function App() {
             />
           </label>
 
-          <button type="submit" disabled={!clientId}>
+          <button type="submit">
             {editingTransactionId ? 'Išsaugoti' : 'Pridėti operaciją'}
           </button>
         </form>
-      </section>
+        </section>
+      )}
 
-      <section className="panel">
+      {isAdmin && (
+        <section className="panel">
         <h2>Nauja periodinė taisyklė</h2>
 
         <form onSubmit={submitRecurringRule}>
@@ -805,9 +1162,36 @@ function App() {
               value={recurringForm.frequency}
               onChange={changeRecurringForm}
             >
-              <option value="weekly">Kas savaitę</option>
-              <option value="monthly">Kas mėnesį</option>
-              <option value="yearly">Kas metus</option>
+              <option
+                value="weekly"
+                disabled={
+                  !clientSettings.allowedRecurringFrequencies.includes(
+                    'weekly',
+                  )
+                }
+              >
+                Kas savaitę
+              </option>
+              <option
+                value="monthly"
+                disabled={
+                  !clientSettings.allowedRecurringFrequencies.includes(
+                    'monthly',
+                  )
+                }
+              >
+                Kas mėnesį
+              </option>
+              <option
+                value="yearly"
+                disabled={
+                  !clientSettings.allowedRecurringFrequencies.includes(
+                    'yearly',
+                  )
+                }
+              >
+                Kas metus
+              </option>
             </select>
           </label>
 
@@ -832,11 +1216,12 @@ function App() {
             />
           </label>
 
-          <button type="submit" disabled={!clientId}>
+          <button type="submit">
             Sukurti taisyklę
           </button>
         </form>
-      </section>
+        </section>
+      )}
 
       <section className="panel">
         <div className="section-heading">
@@ -845,7 +1230,8 @@ function App() {
             <p>Generuokite visas operacijas iki pasirinktos datos.</p>
           </div>
 
-          <div className="generate-controls">
+          {isAdmin && (
+            <div className="generate-controls">
             <input
               aria-label="Generuoti iki datos"
               type="date"
@@ -856,11 +1242,11 @@ function App() {
             <button
               type="button"
               onClick={generateTransactions}
-              disabled={!clientId}
             >
               Generuoti
             </button>
-          </div>
+            </div>
+          )}
         </div>
 
         {renderRules()}
@@ -895,7 +1281,7 @@ function App() {
         </div>
 
         <div className="table-wrap">
-          {selectedTransactionIds.length > 0 && (
+          {isAdmin && selectedTransactionIds.length > 0 && (
             <div className="bulk-actions">
               <strong>
                 Pažymėta: {selectedTransactionIds.length}
@@ -913,21 +1299,23 @@ function App() {
           <table>
             <thead>
               <tr>
-                <th>
-                  <input
-                    className="selection-checkbox"
-                    type="checkbox"
-                    aria-label="Pažymėti visas matomas operacijas"
-                    checked={allVisibleSelected}
-                    onChange={toggleAllVisibleTransactions}
-                  />
-                </th>
+                {isAdmin && (
+                  <th>
+                    <input
+                      className="selection-checkbox"
+                      type="checkbox"
+                      aria-label="Pažymėti visas matomas operacijas"
+                      checked={allVisibleSelected}
+                      onChange={toggleAllVisibleTransactions}
+                    />
+                  </th>
+                )}
                 <th>Data</th>
                 <th>Tipas</th>
                 <th>Kategorija</th>
                 <th>Aprašymas</th>
                 <th>Suma</th>
-                <th>Veiksmai</th>
+                {isAdmin && <th>Veiksmai</th>}
               </tr>
             </thead>
 

@@ -1,7 +1,9 @@
+import { isDatabaseConnected } from '../data/database.js'
+import { User } from '../models/User.js'
 import { verifyAccessToken } from '../services/authTokenService.js'
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
-const ALLOWED_ROLES = ['admin', 'viewer']
+const ALLOWED_ROLES = ['admin', 'member', 'viewer']
 
 function readBearerToken(request) {
     const authorization = request.header('authorization')
@@ -19,7 +21,7 @@ function readBearerToken(request) {
     return token
 }
 
-export function authenticateUser(request, response, next) {
+export async function authenticateUser(request, response, next) {
     const token = readBearerToken(request)
 
     if (!token) {
@@ -40,6 +42,21 @@ export function authenticateUser(request, response, next) {
             return response.status(401).json({
                 error: 'Prisijungimo tokenas yra netinkamas',
             })
+        }
+
+        if (isDatabaseConnected()) {
+            const activeUser = await User.exists({
+                _id: payload.sub,
+                clientId: payload.clientId,
+                role: payload.role,
+                active: true,
+            })
+
+            if (!activeUser) {
+                return response.status(401).json({
+                    error: 'Vartotojas neaktyvus arba jo teisės pasikeitė',
+                })
+            }
         }
 
         request.user = {

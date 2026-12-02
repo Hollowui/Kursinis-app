@@ -1,5 +1,10 @@
 import express from 'express'
-import { loginUser } from '../services/authService.js'
+import {
+    EmailAlreadyRegisteredError,
+    loginUser,
+    RegistrationValidationError,
+    registerUser,
+} from '../services/authService.js'
 
 export const authRouter = express.Router()
 
@@ -18,5 +23,29 @@ authRouter.post(
         }
 
         response.json(result)
+    },
+)
+
+authRouter.post(
+    '/register',
+    async function register(request, response) {
+        try {
+            const result = await registerUser(request.body)
+            response.status(201).json(result)
+        } catch (error) {
+            if (error instanceof RegistrationValidationError) {
+                return response.status(400).json({
+                    error: error.message,
+                })
+            }
+
+            if (error instanceof EmailAlreadyRegisteredError) {
+                return response.status(409).json({
+                    error: error.message,
+                })
+            }
+
+            throw error
+        }
     },
 )

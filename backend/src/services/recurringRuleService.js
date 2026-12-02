@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { calculateNextOccurrence } from '../domain/calculateNextOccurrence.js'
 import {
     deleteRecurringRuleRecord,
+    findClientById,
     findRecurringRules,
     deleteTransactionsByRule,
     insertRecurringRule,
@@ -144,9 +145,25 @@ export async function deleteRecurringRule(clientId, ruleId) {
 
 export async function createRecurringRule(clientId, input) {
     const ruleData = validateRule(input)
+    const normalizedClientId = normalizeClientId(clientId)
+    const client = await findClientById(normalizedClientId)
+
+    if (!client) {
+        return null
+    }
+
+    const allowedFrequencies =
+        client.settings.allowedRecurringFrequencies
+
+    if (!allowedFrequencies.includes(ruleData.frequency)) {
+        throw new ValidationError(
+            'Šio kliento nustatymai neleidžia pasirinkto dažnio',
+        )
+    }
+
     const rule = {
         id: randomUUID(),
-        clientId: normalizeClientId(clientId),
+        clientId: normalizedClientId,
         ...ruleData,
         nextOccurrenceDate: ruleData.startDate,
     }

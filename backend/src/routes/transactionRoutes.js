@@ -1,6 +1,6 @@
 import express from 'express'
 import { authenticateUser } from '../middleware/authentication.js'
-import { requireAdmin } from '../middleware/authorization.js'
+import { requireFinancialEditor } from '../middleware/authorization.js'
 import {
     createTransaction,
     deleteTransaction,
@@ -24,7 +24,7 @@ transactionRouter.get('/', async function getTransactions(request, response) {
 
 transactionRouter.post(
     '/',
-    requireAdmin,
+    requireFinancialEditor,
     async function postTransaction(request, response) {
         try {
             const transaction = await createTransaction(
@@ -47,7 +47,7 @@ transactionRouter.post(
 
 transactionRouter.patch(
     '/:transactionId',
-    requireAdmin,
+    requireFinancialEditor,
     async function patchTransaction(request, response) {
         try {
             const transaction = await updateTransaction(
@@ -77,7 +77,7 @@ transactionRouter.patch(
 
 transactionRouter.delete(
     '/bulk',
-    requireAdmin,
+    requireFinancialEditor,
     async function removeTransactions(request, response) {
         try {
             const deletedCount = await deleteTransactions(
@@ -100,7 +100,7 @@ transactionRouter.delete(
 
 transactionRouter.delete(
     '/:transactionId',
-    requireAdmin,
+    requireFinancialEditor,
     async function removeTransaction(request, response) {
         const deleted = await deleteTransaction(
             request.clientId,

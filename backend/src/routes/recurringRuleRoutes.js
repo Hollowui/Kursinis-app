@@ -1,6 +1,6 @@
 import express from 'express'
 import { authenticateUser } from '../middleware/authentication.js'
-import { requireAdmin } from '../middleware/authorization.js'
+import { requireFinancialEditor } from '../middleware/authorization.js'
 import {
     createRecurringRule,
     deleteRecurringRule,
@@ -22,13 +22,19 @@ recurringRuleRouter.get('/', async function getRules(request, response) {
 
 recurringRuleRouter.post(
     '/',
-    requireAdmin,
+    requireFinancialEditor,
     async function postRule(request, response) {
         try {
             const recurringRule = await createRecurringRule(
                 request.clientId,
                 request.body,
             )
+
+            if (!recurringRule) {
+                return response.status(404).json({
+                    error: 'Klientas nerastas',
+                })
+            }
 
             response.status(201).json({ recurringRule })
         } catch (error) {
@@ -45,7 +51,7 @@ recurringRuleRouter.post(
 
 recurringRuleRouter.post(
     '/generate',
-    requireAdmin,
+    requireFinancialEditor,
     async function generateRules(request, response) {
         try {
             const result = await generateDueTransactions(
@@ -68,7 +74,7 @@ recurringRuleRouter.post(
 
 recurringRuleRouter.delete(
     '/:ruleId/transactions',
-    requireAdmin,
+    requireFinancialEditor,
     async function removeRuleTransactions(request, response) {
         const deletedCount = await deleteRecurringRuleTransactions(
             request.clientId,
@@ -87,7 +93,7 @@ recurringRuleRouter.delete(
 
 recurringRuleRouter.delete(
     '/:ruleId',
-    requireAdmin,
+    requireFinancialEditor,
     async function removeRule(request, response) {
         const deleted = await deleteRecurringRule(
             request.clientId,
