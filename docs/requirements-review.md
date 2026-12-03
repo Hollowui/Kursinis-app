@@ -36,7 +36,7 @@ II etapo minimalūs techniniai kriterijai pagrįsti kodu ir testais. PDF aiškia
 5. Biudžeto diagramoje nėra I etape numatytos 80 % perspėjimo būsenos; viršijimas žymimas tik kai likutis neigiamas.
 6. Vienalaikiai generavimo paleidimai nepatikrinti. Unikalus indeksas saugo nuo dublikatų DB, tačiau lenktynė gali sukelti neapdorotą duplicate-key klaidą. Nuoseklus pakartotinis generavimas yra patikrintas.
 7. Testai neapima viso frontend ir visų registracijos/vartotojų scenarijų su tikra DB. MongoDB testas tikrina servisų ir saugojimo integraciją, ne pilną naršyklės → API → MongoDB kelią.
-8. Finansiniai API grąžina visą sąrašą; tik Dashboard turi puslapiavimą sąsajoje. Dideliems duomenims reikėtų serverio puslapiavimo.
+8. Finansiniai API grąžina visą sąrašą; Dashboard ir operacijų istorija turi puslapiavimą sąsajoje. Istorijoje pridėtas datos filtras. Dideliems duomenims vis tiek reikėtų serverio puslapiavimo.
 
 Šios funkcijos nebūtinai visos privalomos III PDF baziniams kriterijams, bet jų negalima laikyti įgyvendintomis ar patikrintomis, jei remiamasi visu I etapo planu. Apimties pakeitimai turi būti aiškiai paaiškinti galutiniame architektūros dokumente.
 

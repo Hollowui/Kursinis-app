@@ -4,6 +4,12 @@ import { calculateSummary, formatMoney, getToday } from '../utils/finance.js'
 
 export function DashboardPage(props) {
   const today = getToday()
+  const monthNames = [
+    'sausio', 'vasario', 'kovo', 'balandžio', 'gegužės', 'birželio',
+    'liepos', 'rugpjūčio', 'rugsėjo', 'spalio', 'lapkričio', 'gruodžio',
+  ]
+  const monthName = today.slice(0, 4) + ' m. ' +
+    monthNames[Number(today.slice(5, 7)) - 1]
   const currentTransactions = props.transactions.filter(function isCurrent(transaction) {
     return transaction.date.slice(0, 10) <= today
   })
@@ -20,17 +26,19 @@ export function DashboardPage(props) {
   return (
     <div>
       <h2>Dashboard</h2>
-      <p>Suvestinė iki {today} imtinai. Operacijos atskiriamos pagal datą.</p>
+      <p>Suvestinė iki {today} imtinai.</p>
       <section>
-        <h2>Dabartinis balansas</h2>
-        <p>Visų pajamų ir išlaidų iki šiandien skirtumas.</p>
+        <h2>Visų įrašų balansas iki šiandien</h2>
+        <p>Visų laikotarpių įvestų pajamų ir išlaidų skirtumas, ne banko sąskaitos likutis.</p>
         <strong>{formatMoney(currentSummary.balance)}</strong>
       </section>
-      <h2>Šis mėnuo iki šiandien</h2>
+      <h2>{monthName} suvestinė</h2>
+      <p>Šio mėnesio operacijos iki šiandien imtinai.</p>
       <Summary summary={monthlySummary} />
 
       <section>
-        <h2>Būsimos operacijos</h2>
+        <h2>Sugeneruotos būsimos operacijos</h2>
+        <p>Rodomi išsaugoti būsimi įrašai. Dar nesugeneruoti taisyklių mokėjimai čia nerodomi.</p>
         <p>Planuojamos pajamos: {formatMoney(futureSummary.income)}</p>
         <p>Planuojamos išlaidos: {formatMoney(futureSummary.expense)}</p>
         <DashboardTransactions transactions={futureTransactions.slice().reverse()} />

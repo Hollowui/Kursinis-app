@@ -6,12 +6,15 @@ export function RecurringRules(props) {
   if (props.canEdit) {
     generateControls = (
       <div className="button-row">
-        <input
-          aria-label="Generuoti iki datos"
-          type="date"
-          value={props.throughDate}
-          onChange={props.changeThroughDate}
-        />
+        <label>
+          Generuoti iki
+          <input
+            aria-label="Generuoti iki datos"
+            type="date"
+            value={props.throughDate}
+            onChange={props.changeThroughDate}
+          />
+        </label>
         <button type="button" onClick={props.generateTransactions}>
           Generuoti
         </button>

@@ -8,6 +8,9 @@ export function RecurringRuleForm(props) {
   return (
     <section>
       <h2>Nauja periodinė taisyklė</h2>
+      <p className="field-help">
+        Išsaugoję taisyklę pasirinkite datą ir paspauskite „Generuoti“ žemiau.
+      </p>
 
       <form onSubmit={props.submitRule}>
         <label>
@@ -39,6 +42,7 @@ export function RecurringRuleForm(props) {
           Kategorija
           <input
             name="category"
+            list="category-suggestions"
             required
             value={props.form.category}
             onChange={props.changeForm}

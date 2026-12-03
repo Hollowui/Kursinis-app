@@ -20,6 +20,9 @@ export function TransactionForm(props) {
   return (
     <section>
       <h2>{title}</h2>
+      <p className="field-help">
+        Operacija į balansą patenka atėjus jos datai. Mokėjimo atlikimas atskirai netvirtinamas.
+      </p>
 
       <form onSubmit={props.submitTransaction}>
         <label>
@@ -51,6 +54,7 @@ export function TransactionForm(props) {
           Kategorija
           <input
             name="category"
+            list="category-suggestions"
             required
             value={props.form.category}
             onChange={props.changeForm}

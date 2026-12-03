@@ -16,6 +16,12 @@ import { RecurringPage } from './pages/RecurringPage.jsx'
 import { ReportsPage } from './pages/ReportsPage.jsx'
 import { SettingsPage } from './pages/SettingsPage.jsx'
 import { TransactionsPage } from './pages/TransactionsPage.jsx'
+import { getToday } from './utils/finance.js'
+import {
+  filterTransactions,
+  getCategorySuggestions,
+  getTransactionPage,
+} from './utils/transactions.js'
 
 const initialRecurringForm = {
   type: 'expense',
@@ -23,7 +29,7 @@ const initialRecurringForm = {
   category: 'Prenumeratos',
   description: 'Mėnesinė prenumerata',
   frequency: 'monthly',
-  startDate: '2026-11-01',
+  startDate: getToday(),
   endDate: '',
 }
 
@@ -55,7 +61,7 @@ const initialUserForm = {
 }
 
 function getCurrentMonth() {
-  return new Date().toISOString().slice(0, 7)
+  return getToday().slice(0, 7)
 }
 
 function createEmptyTransactionForm() {
@@ -64,7 +70,7 @@ function createEmptyTransactionForm() {
     amount: '',
     category: '',
     description: '',
-    date: new Date().toISOString().slice(0, 10),
+    date: getToday(),
   }
 }
 
@@ -85,17 +91,21 @@ function App() {
   const [transactionForm, setTransactionForm] = useState(
     createEmptyTransactionForm(),
   )
-  const [throughDate, setThroughDate] = useState('2026-11-30')
+  const [throughDate, setThroughDate] = useState(getToday)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [editingTransactionId, setEditingTransactionId] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [transactionPage, setTransactionPage] = useState(1)
   const [selectedTransactionIds, setSelectedTransactionIds] = useState([])
   const [activePage, setActivePage] = useState('dashboard')
   const [budgets, setBudgets] = useState([])
   const [budgetMonth, setBudgetMonth] = useState(getCurrentMonth())
   const [budgetForm, setBudgetForm] = useState(initialBudgetForm)
+  const [editingBudgetId, setEditingBudgetId] = useState('')
   const [reportMonth, setReportMonth] = useState(getCurrentMonth())
   const [report, setReport] = useState(null)
   const [users, setUsers] = useState([])
@@ -148,14 +158,25 @@ function App() {
       return
     }
 
+    let cancelled = false
+
     apiRequest('/api/budgets?month=' + budgetMonth)
       .then(function saveBudgets(result) {
+        if (cancelled) {
+          return
+        }
         setBudgets(result.budgets)
         setError('')
       })
       .catch(function showBudgetError(requestError) {
-        setError(requestError.message)
+        if (!cancelled) {
+          setError(requestError.message)
+        }
       })
+
+    return function stopPreviousRequest() {
+      cancelled = true
+    }
   }, [session, activePage, budgetMonth])
 
   useEffect(function loadReportsPage() {
@@ -289,6 +310,14 @@ function App() {
     setClientSettings(initialClientSettings)
     setSelectedTransactionIds([])
     setEditingTransactionId('')
+    setTransactionForm(createEmptyTransactionForm())
+    setTypeFilter('all')
+    setCategoryFilter('')
+    setFromDate('')
+    setToDate('')
+    setTransactionPage(1)
+    setEditingBudgetId('')
+    setBudgetForm(initialBudgetForm)
     setActivePage('dashboard')
     setBudgets([])
     setReport(null)
@@ -327,14 +356,80 @@ function App() {
 
   function changeTypeFilter(event) {
     setTypeFilter(event.target.value)
+    resetTransactionSelection()
   }
 
   function changeCategoryFilter(event) {
     setCategoryFilter(event.target.value)
+    resetTransactionSelection()
+  }
+
+  function resetTransactionSelection() {
+    setTransactionPage(1)
+    setSelectedTransactionIds([])
+  }
+
+  function changeFromDate(event) {
+    setFromDate(event.target.value)
+    resetTransactionSelection()
+  }
+
+  function changeToDate(event) {
+    setToDate(event.target.value)
+    resetTransactionSelection()
+  }
+
+  function clearTransactionFilters() {
+    setTypeFilter('all')
+    setCategoryFilter('')
+    setFromDate('')
+    setToDate('')
+    resetTransactionSelection()
+  }
+
+  function previousTransactionPage() {
+    setTransactionPage(Math.max(1, transactionPageData.page - 1))
+  }
+
+  function nextTransactionPage() {
+    setTransactionPage(Math.min(
+      transactionPageData.pageCount,
+      transactionPageData.page + 1,
+    ))
   }
 
   function changeBudgetMonth(event) {
     setBudgetMonth(event.target.value)
+    setBudgetForm(initialBudgetForm)
+    setEditingBudgetId('')
+    setMessage('')
+    setError('')
+  }
+
+  function startEditingBudget(event) {
+    const budgetId = event.currentTarget.dataset.budgetId
+    const budget = budgets.find(function findBudget(item) {
+      return item.id === budgetId && item.month === budgetMonth
+    })
+
+    if (!budget) {
+      return
+    }
+
+    setEditingBudgetId(budget.id)
+    setBudgetForm({
+      category: budget.category,
+      limit: (budget.limitCents / 100).toFixed(2),
+    })
+    setMessage('Keičiamas kategorijos „' + budget.category + '“ limitas.')
+    setError('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function cancelEditingBudget() {
+    setEditingBudgetId('')
+    setBudgetForm(initialBudgetForm)
+    setMessage('')
   }
 
   function changeBudgetForm(event) {
@@ -376,6 +471,7 @@ function App() {
 
       await reloadBudgets()
       setBudgetForm(initialBudgetForm)
+      setEditingBudgetId('')
       setMessage('Biudžetas išsaugotas.')
     } catch (requestError) {
       setError(requestError.message)
@@ -397,6 +493,9 @@ function App() {
         method: 'DELETE',
       })
       await reloadBudgets()
+      if (editingBudgetId === budgetId) {
+        cancelEditingBudget()
+      }
       setMessage('Biudžetas ištrintas.')
       setError('')
     } catch (requestError) {
@@ -635,7 +734,7 @@ function App() {
   }
 
   function toggleAllVisibleTransactions() {
-    const visibleIds = visibleTransactions.map(
+    const visibleIds = transactionPageData.transactions.map(
       function getTransactionId(transaction) {
         return transaction.id
       },
@@ -771,7 +870,7 @@ function App() {
       })
 
       await reloadClientData()
-      setMessage('Periodinė taisyklė sukurta.')
+      setMessage('Taisyklė sukurta. Pasirinkite datą ir paspauskite „Generuoti“, kad sukurtumėte operacijas.')
     } catch (requestError) {
       setError(requestError.message)
     }
@@ -892,19 +991,19 @@ function App() {
     canEdit = true
   }
 
-  const visibleTransactions = transactions.filter(
-    function filterTransaction(transaction) {
-      const matchesType = typeFilter === 'all' ||
-        transaction.type === typeFilter
-      const normalizedCategory = transaction.category.toLowerCase()
-      const normalizedFilter = categoryFilter.toLowerCase()
-      const matchesCategory = normalizedCategory.includes(normalizedFilter)
-
-      return matchesType && matchesCategory
-    },
-  )
-  const allVisibleSelected = visibleTransactions.length > 0 &&
-    visibleTransactions.every(function checkSelected(transaction) {
+  const visibleTransactions = filterTransactions(transactions, {
+    type: typeFilter,
+    category: categoryFilter,
+    fromDate: fromDate,
+    toDate: toDate,
+  })
+  const transactionPageData = getTransactionPage(visibleTransactions, transactionPage)
+  const categorySuggestions = getCategorySuggestions(transactions, rules, budgets)
+  const monthlyBudgets = budgets.filter(function isSelectedMonth(budget) {
+    return budget.month === budgetMonth
+  })
+  const allVisibleSelected = transactionPageData.transactions.length > 0 &&
+    transactionPageData.transactions.every(function checkSelected(transaction) {
       return selectedTransactionIds.includes(transaction.id)
     })
 
@@ -934,7 +1033,16 @@ function App() {
         changeForm={changeTransactionForm}
         submitTransaction={submitTransaction}
         cancelEditing={cancelEditingTransaction}
-        visibleTransactions={visibleTransactions}
+        visibleTransactions={transactionPageData.transactions}
+        filteredCount={visibleTransactions.length}
+        pageData={transactionPageData}
+        previousPage={previousTransactionPage}
+        nextPage={nextTransactionPage}
+        fromDate={fromDate}
+        toDate={toDate}
+        changeFromDate={changeFromDate}
+        changeToDate={changeToDate}
+        clearFilters={clearTransactionFilters}
         transactionCount={transactions.length}
         selectedIds={selectedTransactionIds}
         allVisibleSelected={allVisibleSelected}
@@ -953,13 +1061,16 @@ function App() {
     pageContent = (
       <BudgetsPage
         canEdit={canEdit}
-        budgets={budgets}
+        budgets={monthlyBudgets}
         month={budgetMonth}
         form={budgetForm}
         changeMonth={changeBudgetMonth}
         changeForm={changeBudgetForm}
         submitBudget={submitBudget}
         removeBudget={removeBudget}
+        editingBudgetId={editingBudgetId}
+        startEditingBudget={startEditingBudget}
+        cancelEditingBudget={cancelEditingBudget}
       />
     )
   } else if (activePage === 'recurring') {
@@ -1009,6 +1120,11 @@ function App() {
   return (
     <main>
       <AppHeader session={session} logout={logout} />
+      <datalist id="category-suggestions">
+        {categorySuggestions.map(function renderCategory(category) {
+          return <option key={category} value={category} />
+        })}
+      </datalist>
       <Navigation activePage={activePage} changePage={changePage} />
       <StatusMessages message={message} error={error} />
       {permissionMessage}

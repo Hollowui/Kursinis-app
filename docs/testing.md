@@ -26,7 +26,11 @@ npm test --prefix backend -- --reporter=verbose
 npm run check
 ```
 
-`npm run check` papildomai tikrina frontend su ESLint ir sukuria production build. Tai patikrina sintaksę ir sukompiliavimą, bet neatlieka naršyklės paspaudimų.
+`npm run check` papildomai paleidžia frontend funkcijų testus, tikrina frontend su ESLint ir sukuria production build. Naršyklės paspaudimų ši komanda neatlieka.
+
+### Frontend vienetiniai testai
+
+`npm test --prefix frontend` naudoja integruotą Node.js testų vykdytoją, todėl papildomos bibliotekos nereikia. Failas `frontend/src/utils/transactions.test.js` turi 6 scenarijus: datos intervalo abiejų ribų įtraukimas kartu su tipo ir kategorijos filtrais, tušti ir apversti filtrai, vienpusės datos ribos, puslapiavimas po 10 ir puslapio apribojimas sutrumpėjus sąrašui, tuščias puslapis bei kategorijų pasiūlymų deduplikavimas. Tai funkcijų testai, ne React komponentų ar naršyklės E2E testai.
 
 ## Kokius rezultatus tikriname
 

@@ -17,6 +17,15 @@ export function TransactionsPage(props) {
       />
 
       <TransactionList
+        filteredCount={props.filteredCount}
+        pageData={props.pageData}
+        previousPage={props.previousPage}
+        nextPage={props.nextPage}
+        fromDate={props.fromDate}
+        toDate={props.toDate}
+        changeFromDate={props.changeFromDate}
+        changeToDate={props.changeToDate}
+        clearFilters={props.clearFilters}
         visibleTransactions={props.visibleTransactions}
         transactionCount={props.transactionCount}
         canEdit={props.canEdit}

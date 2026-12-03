@@ -6,7 +6,7 @@ export function TransactionList(props) {
   if (props.canEdit && props.selectedIds.length > 0) {
     bulkActions = (
       <div className="bulk-actions">
-        <strong>Pažymėta: {props.selectedIds.length}</strong>
+        <strong>Pažymėta visuose puslapiuose: {props.selectedIds.length}</strong>
         <button type="button" onClick={props.removeSelectedTransactions}>
           Ištrinti pažymėtas
         </button>
@@ -22,7 +22,7 @@ export function TransactionList(props) {
       <th>
         <input
           type="checkbox"
-          aria-label="Pažymėti visas matomas operacijas"
+          aria-label="Pažymėti šio puslapio operacijas"
           checked={props.allVisibleSelected}
           onChange={props.toggleAllVisibleTransactions}
         />
@@ -33,12 +33,11 @@ export function TransactionList(props) {
 
   return (
     <section>
-      <div className="section-title">
+      <div className="section-title history-heading">
         <div>
           <h2>Operacijų istorija</h2>
           <p>
-            Rodoma {props.visibleTransactions.length} iš{' '}
-            {props.transactionCount}
+            Pagal filtrus rasta {props.filteredCount} iš {props.transactionCount} operacijų.
           </p>
         </div>
 
@@ -58,8 +57,38 @@ export function TransactionList(props) {
             value={props.categoryFilter}
             onChange={props.changeCategoryFilter}
           />
+          <label>
+            Nuo
+            <input
+              type="date"
+              value={props.fromDate}
+              max={props.toDate}
+              onChange={props.changeFromDate}
+            />
+          </label>
+          <label>
+            Iki
+            <input
+              type="date"
+              value={props.toDate}
+              min={props.fromDate}
+              onChange={props.changeToDate}
+            />
+          </label>
+          <button type="button" className="secondary-button" onClick={props.clearFilters}>
+            Išvalyti filtrus
+          </button>
         </div>
       </div>
+
+      {props.fromDate && props.toDate && props.fromDate > props.toDate && (
+        <p className="message error">Pradžios data negali būti vėlesnė už pabaigos datą.</p>
+      )}
+
+      <p className="field-help">
+        Rodoma po 10 operacijų. Viršutinė varnelė pažymi tik šio puslapio įrašus.
+        Pakeitus filtrus žymėjimas išvalomas.
+      </p>
 
       {bulkActions}
 
@@ -142,6 +171,28 @@ export function TransactionList(props) {
             )}
           </tbody>
         </table>
+      </div>
+      {props.filteredCount === 0 && <p>Pagal pasirinktus filtrus operacijų nėra.</p>}
+      <div className="pagination">
+        <span>
+          Puslapis {props.pageData.page} iš {props.pageData.pageCount}
+        </span>
+        <div className="button-row">
+          <button
+            type="button"
+            disabled={props.pageData.page === 1}
+            onClick={props.previousPage}
+          >
+            Ankstesnis
+          </button>
+          <button
+            type="button"
+            disabled={props.pageData.page === props.pageData.pageCount}
+            onClick={props.nextPage}
+          >
+            Kitas
+          </button>
+        </div>
       </div>
     </section>
   )

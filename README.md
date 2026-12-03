@@ -100,8 +100,8 @@ MongoDB režime API kiekvienai užklausai gauna vartotojo informaciją iš JWT i
 ## Sąsajos puslapiai ir datų reikšmė
 
 - **Dashboard:** balansas iki šiandien, šio mėnesio suvestinė iki šiandien ir atskiras būsimų operacijų sąrašas. Abi lentelės puslapiuojamos po 5 įrašus. Sumos skaičiuojamos iš visų atitinkamų įrašų.
-- **Operacijos:** rankinis kūrimas, redagavimas, filtravimas pagal tipą ir kategoriją, pavienis bei masinis trynimas.
-- **Biudžetai:** pasirinkto mėnesio kategorijos limitas, išlaidos iki šiandien imtinai, likutis ir panaudojimo juosta. Būsimos išlaidos dar neįtraukiamos. Pakartotinai išsaugojus tą pačią kategoriją atnaujinamas jos limitas.
+- **Operacijos:** rankinis kūrimas, redagavimas, filtravimas pagal tipą, kategoriją ir datų intervalą (abi datos įtraukiamos), pavienis bei masinis trynimas. Istorija rodoma po 10 įrašų. Viršutinė varnelė pažymi tik dabartinį puslapį; pažymėjimai išlieka keičiant puslapį, bet išvalomi pakeitus filtrus.
+- **Biudžetai:** pasirinkto mėnesio kategorijos limitas, išlaidos iki šiandien imtinai, likutis ir panaudojimo juosta. Būsimos išlaidos dar neįtraukiamos. Mygtukas „Redaguoti“ užpildo kategoriją bei limitą; redaguojant keičiama suma, o kategorija užrakinta. „Atšaukti“ arba mėnesio pakeitimas grąžina naujo biudžeto formą. Kategorijų laukams siūlomi esami operacijų, taisyklių ir užkrautų biudžetų pavadinimai; galima įrašyti ir naują. Skirtingi pavadinimai, pvz., „Maistas“ ir „Maisto prekės“, nėra automatiškai sujungiami.
 - **Periodinės operacijos:** taisyklės kūrimas, generavimas iki pasirinktos datos, taisyklės arba jos operacijų trynimas. Sukurti taisyklę ir sugeneruoti operacijas yra du atskiri veiksmai. Ištrynus taisyklės operacijas, kita data grąžinama į pradžios datą, todėl jas galima sugeneruoti iš naujo.
 - **Ataskaitos:** pasirinkto mėnesio sumos iki šiandien ir atskirai būsimos pajamos bei išlaidos. Kategorijų išlaidų lentelėje būsimos operacijos neįtraukiamos.
 - **Nustatymai:** klientui leidžiami dažniai ir administratoriui skirtas vartotojų valdymas.
@@ -140,7 +140,7 @@ Backend testai:
 
 `npm test`
 
-Visa automatinė patikra – backend testai, frontend lint ir production build:
+Visa automatinė patikra – backend testai, frontend filtravimo ir puslapiavimo testai, lint ir production build:
 
 `npm run check`
 

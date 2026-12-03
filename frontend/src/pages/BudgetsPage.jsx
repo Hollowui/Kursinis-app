@@ -3,16 +3,35 @@ import { BudgetChart } from '../components/BudgetChart.jsx'
 
 export function BudgetsPage(props) {
   let budgetForm = null
+  let formTitle = 'Nustatyti kategorijos biudžetą'
+  let submitText = 'Išsaugoti biudžetą'
+  let cancelButton = null
+
+  if (props.editingBudgetId) {
+    formTitle = 'Redaguoti kategorijos biudžetą'
+    submitText = 'Išsaugoti pakeitimus'
+    cancelButton = (
+      <button type="button" className="secondary-button" onClick={props.cancelEditingBudget}>
+        Atšaukti
+      </button>
+    )
+  }
 
   if (props.canEdit) {
     budgetForm = (
       <section>
-        <h2>Nustatyti kategorijos biudžetą</h2>
+        <h2>{formTitle}</h2>
+        <p className="field-help">
+          Pasirinkite naudotą kategoriją iš pasiūlymų arba įrašykite naują.
+          Tos pačios kategorijos limitas šiame mėnesyje atnaujinamas.
+        </p>
         <form onSubmit={props.submitBudget}>
           <label>
             Kategorija
             <input
               name="category"
+              list="category-suggestions"
+              readOnly={Boolean(props.editingBudgetId)}
               required
               value={props.form.category}
               onChange={props.changeForm}
@@ -30,7 +49,10 @@ export function BudgetsPage(props) {
               onChange={props.changeForm}
             />
           </label>
-          <button type="submit">Išsaugoti biudžetą</button>
+          <div className="button-row">
+            <button type="submit">{submitText}</button>
+            {cancelButton}
+          </div>
         </form>
       </section>
     )
@@ -49,13 +71,22 @@ export function BudgetsPage(props) {
       if (props.canEdit) {
         actions = (
           <td>
-            <button
-              type="button"
-              data-budget-id={budget.id}
-              onClick={props.removeBudget}
-            >
-              Trinti
-            </button>
+            <div className="button-row">
+              <button
+                type="button"
+                data-budget-id={budget.id}
+                onClick={props.startEditingBudget}
+              >
+                Redaguoti
+              </button>
+              <button
+                type="button"
+                data-budget-id={budget.id}
+                onClick={props.removeBudget}
+              >
+                Trinti
+              </button>
+            </div>
           </td>
         )
       }
