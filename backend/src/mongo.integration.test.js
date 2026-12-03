@@ -59,7 +59,7 @@ async function createTestClients() {
     ])
 }
 
-describeMongoTest('MongoDB periodinių operacijų scenarijus', function () {
+describeMongoTest('MongoDB integraciniai: periodinių operacijų scenarijus', function () {
     beforeAll(async function () {
         await mongoose.connect(testDatabaseUri)
         ensureTestDatabaseIsSelected()

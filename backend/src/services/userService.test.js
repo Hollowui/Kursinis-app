@@ -16,7 +16,7 @@ import {
 const CLIENT_ID = '000000000000000000000001'
 const USER_ID = '000000000000000000000020'
 
-describe('vartotojų valdymas', function () {
+describe('Vienetiniai su imituota DB: vartotojų valdymas', function () {
     afterEach(function () {
         vi.restoreAllMocks()
     })

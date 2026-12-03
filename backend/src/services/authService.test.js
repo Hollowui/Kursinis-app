@@ -20,7 +20,7 @@ const TEST_JWT_SECRET =
 const CLIENT_ID = '000000000000000000000100'
 const USER_ID = '000000000000000000000101'
 
-describe('registracija', function () {
+describe('Vienetiniai su imituota DB: registracija', function () {
     beforeEach(function () {
         process.env.JWT_SECRET = TEST_JWT_SECRET
     })

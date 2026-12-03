@@ -24,7 +24,7 @@ function createAuthorization(userId, clientId, role) {
     return 'Bearer ' + token
 }
 
-describe('klientų duomenų izoliacija', function () {
+describe('API integraciniai: klientų duomenų izoliacija', function () {
     let clientAAdminAuthorization
     let clientAMemberAuthorization
     let clientAViewerAuthorization

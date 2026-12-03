@@ -25,12 +25,16 @@ export async function listBudgets(clientId, month) {
     const validMonth = validateMonth(month)
     const budgets = await findBudgets(normalizedClientId, validMonth)
     const transactions = await findTransactions(normalizedClientId)
+    const today = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Vilnius',
+    }).format(new Date())
 
     return budgets.map(function addSpending(budget) {
         const spentCents = transactions
             .filter(function includeExpense(transaction) {
                 return transaction.type === 'expense' &&
                     transaction.date.slice(0, 7) === validMonth &&
+                    transaction.date.slice(0, 10) <= today &&
                     transaction.category.trim().toLowerCase() ===
                         budget.categoryKey
             })

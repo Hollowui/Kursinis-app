@@ -47,7 +47,7 @@ function createResponse() {
     return response
 }
 
-describe('aktyvaus vartotojo patikra', function () {
+describe('Vienetiniai su imituota DB: aktyvaus vartotojo patikra', function () {
     beforeEach(function () {
         process.env.JWT_SECRET = TEST_JWT_SECRET
         isDatabaseConnected.mockReturnValue(true)

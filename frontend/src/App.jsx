@@ -6,6 +6,16 @@ import {
   readSession,
   saveSession,
 } from './api.js'
+import { AppHeader } from './components/AppHeader.jsx'
+import { AuthPage } from './components/AuthPage.jsx'
+import { Navigation } from './components/Navigation.jsx'
+import { StatusMessages } from './components/StatusMessages.jsx'
+import { BudgetsPage } from './pages/BudgetsPage.jsx'
+import { DashboardPage } from './pages/DashboardPage.jsx'
+import { RecurringPage } from './pages/RecurringPage.jsx'
+import { ReportsPage } from './pages/ReportsPage.jsx'
+import { SettingsPage } from './pages/SettingsPage.jsx'
+import { TransactionsPage } from './pages/TransactionsPage.jsx'
 
 const initialRecurringForm = {
   type: 'expense',
@@ -33,6 +43,21 @@ const initialClientSettings = {
   allowedRecurringFrequencies: [],
 }
 
+const initialBudgetForm = {
+  category: '',
+  limit: '',
+}
+
+const initialUserForm = {
+  email: '',
+  password: '',
+  role: 'member',
+}
+
+function getCurrentMonth() {
+  return new Date().toISOString().slice(0, 7)
+}
+
 function createEmptyTransactionForm() {
   return {
     type: 'expense',
@@ -40,34 +65,6 @@ function createEmptyTransactionForm() {
     category: '',
     description: '',
     date: new Date().toISOString().slice(0, 10),
-  }
-}
-
-function formatMoney(amountCents) {
-  const formatter = new Intl.NumberFormat('lt-LT', {
-    style: 'currency',
-    currency: 'EUR',
-  })
-
-  return formatter.format(amountCents / 100)
-}
-
-function calculateSummary(transactions) {
-  let income = 0
-  let expense = 0
-
-  transactions.forEach(function addTransaction(transaction) {
-    if (transaction.type === 'income') {
-      income += transaction.amountCents
-    } else {
-      expense += transaction.amountCents
-    }
-  })
-
-  return {
-    income: income,
-    expense: expense,
-    balance: income - expense,
   }
 }
 
@@ -95,6 +92,14 @@ function App() {
   const [typeFilter, setTypeFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [selectedTransactionIds, setSelectedTransactionIds] = useState([])
+  const [activePage, setActivePage] = useState('dashboard')
+  const [budgets, setBudgets] = useState([])
+  const [budgetMonth, setBudgetMonth] = useState(getCurrentMonth())
+  const [budgetForm, setBudgetForm] = useState(initialBudgetForm)
+  const [reportMonth, setReportMonth] = useState(getCurrentMonth())
+  const [report, setReport] = useState(null)
+  const [users, setUsers] = useState([])
+  const [userForm, setUserForm] = useState(initialUserForm)
 
   useEffect(function loadSelectedClientData() {
     if (!session) {
@@ -137,6 +142,61 @@ function App() {
         setError(requestError.message)
       })
   }, [session])
+
+  useEffect(function loadBudgetsPage() {
+    if (!session || activePage !== 'budgets') {
+      return
+    }
+
+    apiRequest('/api/budgets?month=' + budgetMonth)
+      .then(function saveBudgets(result) {
+        setBudgets(result.budgets)
+        setError('')
+      })
+      .catch(function showBudgetError(requestError) {
+        setError(requestError.message)
+      })
+  }, [session, activePage, budgetMonth])
+
+  useEffect(function loadReportsPage() {
+    if (!session || activePage !== 'reports') {
+      return
+    }
+
+    apiRequest('/api/reports/monthly?month=' + reportMonth)
+      .then(function saveReport(result) {
+        setReport(result.report)
+        setError('')
+      })
+      .catch(function showReportError(requestError) {
+        setError(requestError.message)
+      })
+  }, [session, activePage, reportMonth])
+
+  useEffect(function loadUsersPage() {
+    if (
+      !session ||
+      session.user.role !== 'admin' ||
+      activePage !== 'settings'
+    ) {
+      return
+    }
+
+    apiRequest('/api/users')
+      .then(function saveUsers(result) {
+        setUsers(result.users)
+        setError('')
+      })
+      .catch(function showUsersError(requestError) {
+        setError(requestError.message)
+      })
+  }, [session, activePage])
+
+  function changePage(event) {
+    setActivePage(event.currentTarget.dataset.page)
+    setMessage('')
+    setError('')
+  }
 
   function changeLoginForm(event) {
     const fieldName = event.target.name
@@ -229,6 +289,10 @@ function App() {
     setClientSettings(initialClientSettings)
     setSelectedTransactionIds([])
     setEditingTransactionId('')
+    setActivePage('dashboard')
+    setBudgets([])
+    setReport(null)
+    setUsers([])
     setMessage('')
     setError('')
   }
@@ -267,6 +331,174 @@ function App() {
 
   function changeCategoryFilter(event) {
     setCategoryFilter(event.target.value)
+  }
+
+  function changeBudgetMonth(event) {
+    setBudgetMonth(event.target.value)
+  }
+
+  function changeBudgetForm(event) {
+    const fieldName = event.target.name
+    const fieldValue = event.target.value
+
+    setBudgetForm(function updateBudgetForm(currentForm) {
+      return {
+        ...currentForm,
+        [fieldName]: fieldValue,
+      }
+    })
+  }
+
+  async function reloadBudgets() {
+    const result = await apiRequest(
+      '/api/budgets?month=' + budgetMonth,
+    )
+    setBudgets(result.budgets)
+  }
+
+  async function submitBudget(event) {
+    event.preventDefault()
+    setMessage('')
+    setError('')
+
+    try {
+      await apiRequest('/api/budgets', {
+        method: 'PUT',
+        headers: {
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          month: budgetMonth,
+          category: budgetForm.category,
+          limitCents: Math.round(Number(budgetForm.limit) * 100),
+        }),
+      })
+
+      await reloadBudgets()
+      setBudgetForm(initialBudgetForm)
+      setMessage('Biudžetas išsaugotas.')
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  async function removeBudget(event) {
+    const budgetId = event.currentTarget.dataset.budgetId
+    const confirmed = window.confirm(
+      'Ar tikrai norite ištrinti šį biudžetą?',
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      await apiRequest('/api/budgets/' + budgetId, {
+        method: 'DELETE',
+      })
+      await reloadBudgets()
+      setMessage('Biudžetas ištrintas.')
+      setError('')
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  function changeReportMonth(event) {
+    setReport(null)
+    setReportMonth(event.target.value)
+  }
+
+  function changeUserForm(event) {
+    const fieldName = event.target.name
+    const fieldValue = event.target.value
+
+    setUserForm(function updateUserForm(currentForm) {
+      return {
+        ...currentForm,
+        [fieldName]: fieldValue,
+      }
+    })
+  }
+
+  async function submitUser(event) {
+    event.preventDefault()
+    setMessage('')
+    setError('')
+
+    try {
+      const result = await apiRequest('/api/users', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(userForm),
+      })
+
+      setUsers(function addUser(currentUsers) {
+        return currentUsers.concat(result.user)
+      })
+      setUserForm(initialUserForm)
+      setMessage('Vartotojas sukurtas.')
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  function replaceUser(updatedUser) {
+    setUsers(function updateUsers(currentUsers) {
+      return currentUsers.map(function updateUser(user) {
+        if (user.id === updatedUser.id) {
+          return updatedUser
+        }
+
+        return user
+      })
+    })
+  }
+
+  async function changeUserRole(event) {
+    const userId = event.currentTarget.dataset.userId
+    const role = event.target.value
+    setMessage('')
+    setError('')
+
+    try {
+      const result = await apiRequest('/api/users/' + userId, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ role: role }),
+      })
+
+      replaceUser(result.user)
+      setMessage('Vartotojo rolė pakeista.')
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  async function toggleUserActive(event) {
+    const userId = event.currentTarget.dataset.userId
+    const isActive = event.currentTarget.dataset.userActive === 'true'
+    setMessage('')
+    setError('')
+
+    try {
+      const result = await apiRequest('/api/users/' + userId, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ active: !isActive }),
+      })
+
+      replaceUser(result.user)
+      setMessage('Vartotojo būsena pakeista.')
+    } catch (requestError) {
+      setError(requestError.message)
+    }
   }
 
   async function reloadClientData() {
@@ -350,6 +582,7 @@ function App() {
     })
     setMessage('Redaguojama pasirinkta operacija.')
     setError('')
+    setActivePage('transactions')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -636,272 +869,29 @@ function App() {
     }
   }
 
-  const isAdmin = session && session.user.role === 'admin'
-
-  function renderRuleRow(rule) {
-    return (
-      <tr key={rule.id}>
-        <td>{rule.category}</td>
-        <td>{formatMoney(rule.amountCents)}</td>
-        <td>{rule.frequency}</td>
-        <td>{rule.nextOccurrenceDate}</td>
-        {isAdmin && (
-          <td>
-            <div className="row-actions">
-              <button
-                className="text-button danger-button"
-                type="button"
-                data-rule-id={rule.id}
-                onClick={removeRuleTransactions}
-              >
-                Trinti operacijas
-              </button>
-              <button
-                className="text-button danger-button"
-                type="button"
-                data-rule-id={rule.id}
-                onClick={removeRecurringRule}
-              >
-                Trinti taisyklę
-              </button>
-            </div>
-          </td>
-        )}
-      </tr>
-    )
-  }
-
-  function renderTransactionRow(transaction) {
-    const transactionDate = transaction.date.slice(0, 10)
-    let transactionType = 'Pajamos'
-    let description = transaction.description
-
-    if (transaction.type === 'expense') {
-      transactionType = 'Išlaidos'
-    }
-
-    if (!description) {
-      description = '-'
-    }
-
-    return (
-      <tr key={transaction.id}>
-        {isAdmin && (
-          <td>
-            <input
-              className="selection-checkbox"
-              type="checkbox"
-              aria-label="Pažymėti operaciją"
-              data-transaction-id={transaction.id}
-              checked={selectedTransactionIds.includes(transaction.id)}
-              onChange={toggleTransactionSelection}
-            />
-          </td>
-        )}
-        <td>{transactionDate}</td>
-        <td>{transactionType}</td>
-        <td>{transaction.category}</td>
-        <td>{description}</td>
-        <td>{formatMoney(transaction.amountCents)}</td>
-        {isAdmin && (
-          <td>
-            <div className="row-actions">
-              <button
-                className="text-button"
-                type="button"
-                data-transaction-id={transaction.id}
-                onClick={startEditingTransaction}
-              >
-                Redaguoti
-              </button>
-              <button
-                className="text-button danger-button"
-                type="button"
-                data-transaction-id={transaction.id}
-                onClick={removeTransaction}
-              >
-                Trinti
-              </button>
-            </div>
-          </td>
-        )}
-      </tr>
-    )
-  }
-
-  function renderRules() {
-    if (rules.length === 0) {
-      return (
-        <p className="empty">
-          Šis klientas dar neturi periodinių taisyklių.
-        </p>
-      )
-    }
-
-    return (
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Kategorija</th>
-              <th>Suma</th>
-              <th>Dažnis</th>
-              <th>Kita data</th>
-              {isAdmin && <th>Veiksmai</th>}
-            </tr>
-          </thead>
-          <tbody>{rules.map(renderRuleRow)}</tbody>
-        </table>
-      </div>
-    )
-  }
-
-  let authTitle = 'Registracija'
-  let authDescription =
-    'Sukurkite organizaciją ir administratoriaus paskyrą.'
-  let loginButtonClass = ''
-  let registerButtonClass = 'active'
-
-  if (authMode === 'login') {
-    authTitle = 'Prisijungimas'
-    authDescription = 'Prisijunkite savo organizacijos naudotoju.'
-    loginButtonClass = 'active'
-    registerButtonClass = ''
-  }
-
   if (!session) {
     return (
-      <main className="login-page">
-        <section className="login-card">
-          <p className="eyebrow">Budget Tracker SaaS</p>
-          <h1>{authTitle}</h1>
-          <p>{authDescription}</p>
-
-          <div className="auth-switch">
-            <button
-              className={loginButtonClass}
-              type="button"
-              data-auth-mode="login"
-              onClick={changeAuthMode}
-            >
-              Prisijungti
-            </button>
-            <button
-              className={registerButtonClass}
-              type="button"
-              data-auth-mode="register"
-              onClick={changeAuthMode}
-            >
-              Registruotis
-            </button>
-          </div>
-
-          {authError && (
-            <p className="notice error">{authError}</p>
-          )}
-
-          {authMode === 'login' && (
-            <form className="login-form" onSubmit={submitLogin}>
-              <label>
-                El. paštas
-                <input
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={loginForm.email}
-                  onChange={changeLoginForm}
-                />
-              </label>
-
-              <label>
-                Slaptažodis
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={loginForm.password}
-                  onChange={changeLoginForm}
-                />
-              </label>
-
-              <button type="submit">Prisijungti</button>
-            </form>
-          )}
-
-          {authMode === 'register' && (
-            <form className="login-form" onSubmit={submitRegistration}>
-              <label>
-                Organizacijos pavadinimas
-                <input
-                  name="organizationName"
-                  minLength="2"
-                  maxLength="100"
-                  required
-                  value={registrationForm.organizationName}
-                  onChange={changeRegistrationForm}
-                />
-              </label>
-
-              <label>
-                El. paštas
-                <input
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={registrationForm.email}
-                  onChange={changeRegistrationForm}
-                />
-              </label>
-
-              <label>
-                Slaptažodis
-                <input
-                  name="password"
-                  type="password"
-                  minLength="8"
-                  maxLength="72"
-                  autoComplete="new-password"
-                  required
-                  value={registrationForm.password}
-                  onChange={changeRegistrationForm}
-                />
-              </label>
-
-              <label>
-                Pakartokite slaptažodį
-                <input
-                  name="passwordConfirmation"
-                  type="password"
-                  minLength="8"
-                  maxLength="72"
-                  autoComplete="new-password"
-                  required
-                  value={registrationForm.passwordConfirmation}
-                  onChange={changeRegistrationForm}
-                />
-              </label>
-
-              <button type="submit">Sukurti paskyrą</button>
-            </form>
-          )}
-
-          {authMode === 'login' && (
-            <div className="demo-users">
-              <strong>Demonstraciniai naudotojai</strong>
-              <span>admin-a@budget.local – administratorius</span>
-              <span>viewer-a@budget.local – peržiūra</span>
-              <span>admin-b@budget.local – administratorius</span>
-            </div>
-          )}
-        </section>
-      </main>
+      <AuthPage
+        authMode={authMode}
+        loginForm={loginForm}
+        registrationForm={registrationForm}
+        authError={authError}
+        changeAuthMode={changeAuthMode}
+        changeLoginForm={changeLoginForm}
+        changeRegistrationForm={changeRegistrationForm}
+        submitLogin={submitLogin}
+        submitRegistration={submitRegistration}
+      />
     )
   }
 
-  const summary = calculateSummary(transactions)
+  const isAdmin = session.user.role === 'admin'
+  let canEdit = false
+
+  if (session.user.role === 'admin' || session.user.role === 'member') {
+    canEdit = true
+  }
+
   const visibleTransactions = transactions.filter(
     function filterTransaction(transaction) {
       const matchesType = typeFilter === 'all' ||
@@ -918,430 +908,112 @@ function App() {
       return selectedTransactionIds.includes(transaction.id)
     })
 
-  let roleName = 'peržiūra'
+  let permissionMessage = null
 
-  if (session.user.role === 'admin') {
-    roleName = 'administratorius'
-  } else if (session.user.role === 'member') {
-    roleName = 'narys'
+  if (!canEdit) {
+    permissionMessage = (
+      <p className="message info">
+        Turite peržiūros rolę. Galite matyti duomenis, bet negalite jų
+        keisti.
+      </p>
+    )
   }
 
-  let transactionFormTitle = 'Nauja operacija'
-  let transactionSubmitText = 'Pridėti operaciją'
+  let pageContent = (
+    <DashboardPage
+      transactions={transactions}
+    />
+  )
 
-  if (editingTransactionId) {
-    transactionFormTitle = 'Redaguoti operaciją'
-    transactionSubmitText = 'Išsaugoti'
+  if (activePage === 'transactions') {
+    pageContent = (
+      <TransactionsPage
+        canEdit={canEdit}
+        form={transactionForm}
+        editingTransactionId={editingTransactionId}
+        changeForm={changeTransactionForm}
+        submitTransaction={submitTransaction}
+        cancelEditing={cancelEditingTransaction}
+        visibleTransactions={visibleTransactions}
+        transactionCount={transactions.length}
+        selectedIds={selectedTransactionIds}
+        allVisibleSelected={allVisibleSelected}
+        typeFilter={typeFilter}
+        categoryFilter={categoryFilter}
+        changeTypeFilter={changeTypeFilter}
+        changeCategoryFilter={changeCategoryFilter}
+        toggleTransactionSelection={toggleTransactionSelection}
+        toggleAllVisibleTransactions={toggleAllVisibleTransactions}
+        startEditingTransaction={startEditingTransaction}
+        removeTransaction={removeTransaction}
+        removeSelectedTransactions={removeSelectedTransactions}
+      />
+    )
+  } else if (activePage === 'budgets') {
+    pageContent = (
+      <BudgetsPage
+        canEdit={canEdit}
+        budgets={budgets}
+        month={budgetMonth}
+        form={budgetForm}
+        changeMonth={changeBudgetMonth}
+        changeForm={changeBudgetForm}
+        submitBudget={submitBudget}
+        removeBudget={removeBudget}
+      />
+    )
+  } else if (activePage === 'recurring') {
+    pageContent = (
+      <RecurringPage
+        canEdit={canEdit}
+        form={recurringForm}
+        allowedFrequencies={
+          clientSettings.allowedRecurringFrequencies
+        }
+        changeForm={changeRecurringForm}
+        submitRule={submitRecurringRule}
+        rules={rules}
+        throughDate={throughDate}
+        changeThroughDate={changeThroughDate}
+        generateTransactions={generateTransactions}
+        removeRuleTransactions={removeRuleTransactions}
+        removeRule={removeRecurringRule}
+      />
+    )
+  } else if (activePage === 'reports') {
+    pageContent = (
+      <ReportsPage
+        month={reportMonth}
+        report={report}
+        changeMonth={changeReportMonth}
+      />
+    )
+  } else if (activePage === 'settings') {
+    pageContent = (
+      <SettingsPage
+        clientName={session.user.client.name}
+        settings={clientSettings}
+        isAdmin={isAdmin}
+        changeFrequency={changeAllowedFrequency}
+        saveSettings={saveClientSettings}
+        users={users}
+        userForm={userForm}
+        changeUserForm={changeUserForm}
+        submitUser={submitUser}
+        changeUserRole={changeUserRole}
+        toggleUserActive={toggleUserActive}
+      />
+    )
   }
 
   return (
     <main>
-      <header>
-        <div>
-          <h1>Budget Tracker</h1>
-          <p>Asmeninių finansų ir periodinių operacijų prototipas</p>
-        </div>
-
-        <div className="account-panel">
-          <div>
-            <strong>{session.user.client.name}</strong>
-            <span>{session.user.email}</span>
-            <span>Rolė: {roleName}</span>
-          </div>
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={logout}
-          >
-            Atsijungti
-          </button>
-        </div>
-      </header>
-
-      {message && (
-        <p className="notice success">{message}</p>
-      )}
-
-      {error && (
-        <p className="notice error">{error}</p>
-      )}
-
-      <div className="summary-grid">
-        <article className="summary-card income-card">
-          <span>Pajamos</span>
-          <strong>{formatMoney(summary.income)}</strong>
-        </article>
-        <article className="summary-card expense-card">
-          <span>Išlaidos</span>
-          <strong>{formatMoney(summary.expense)}</strong>
-        </article>
-        <article className="summary-card balance-card">
-          <span>Balansas</span>
-          <strong>{formatMoney(summary.balance)}</strong>
-        </article>
-      </div>
-
-      {!isAdmin && (
-        <p className="notice info">
-          Turite peržiūros rolę. Galite matyti duomenis, tačiau negalite
-          jų kurti, keisti ar trinti.
-        </p>
-      )}
-
-      <section className="panel">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Kliento konfigūracija</p>
-            <h2>Leidžiami periodinių taisyklių dažniai</h2>
-            <p>Nustatymas galioja tik {session.user.client.name}.</p>
-          </div>
-          {isAdmin && (
-            <button type="button" onClick={saveClientSettings}>
-              Išsaugoti nustatymus
-            </button>
-          )}
-        </div>
-
-        <div className="settings-options">
-          <label className="checkbox-option">
-            <input
-              type="checkbox"
-              value="weekly"
-              checked={clientSettings.allowedRecurringFrequencies.includes(
-                'weekly',
-              )}
-              disabled={!isAdmin}
-              onChange={changeAllowedFrequency}
-            />
-            Kas savaitę
-          </label>
-          <label className="checkbox-option">
-            <input
-              type="checkbox"
-              value="monthly"
-              checked={clientSettings.allowedRecurringFrequencies.includes(
-                'monthly',
-              )}
-              disabled={!isAdmin}
-              onChange={changeAllowedFrequency}
-            />
-            Kas mėnesį
-          </label>
-          <label className="checkbox-option">
-            <input
-              type="checkbox"
-              value="yearly"
-              checked={clientSettings.allowedRecurringFrequencies.includes(
-                'yearly',
-              )}
-              disabled={!isAdmin}
-              onChange={changeAllowedFrequency}
-            />
-            Kas metus
-          </label>
-        </div>
-      </section>
-
-      {isAdmin && (
-        <section className="panel">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Kasdienės operacijos</p>
-            <h2>{transactionFormTitle}</h2>
-          </div>
-          {editingTransactionId && (
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={cancelEditingTransaction}
-            >
-              Atšaukti redagavimą
-            </button>
-          )}
-        </div>
-
-        <form onSubmit={submitTransaction}>
-          <label>
-            Tipas
-            <select
-              name="type"
-              value={transactionForm.type}
-              onChange={changeTransactionForm}
-            >
-              <option value="expense">Išlaidos</option>
-              <option value="income">Pajamos</option>
-            </select>
-          </label>
-
-          <label>
-            Suma (EUR)
-            <input
-              name="amount"
-              type="number"
-              min="0.01"
-              step="0.01"
-              required
-              value={transactionForm.amount}
-              onChange={changeTransactionForm}
-            />
-          </label>
-
-          <label>
-            Kategorija
-            <input
-              name="category"
-              required
-              value={transactionForm.category}
-              onChange={changeTransactionForm}
-            />
-          </label>
-
-          <label>
-            Aprašymas
-            <input
-              name="description"
-              value={transactionForm.description}
-              onChange={changeTransactionForm}
-            />
-          </label>
-
-          <label>
-            Data
-            <input
-              name="date"
-              type="date"
-              required
-              value={transactionForm.date}
-              onChange={changeTransactionForm}
-            />
-          </label>
-
-          <button type="submit">{transactionSubmitText}</button>
-        </form>
-        </section>
-      )}
-
-      {isAdmin && (
-        <section className="panel">
-        <h2>Nauja periodinė taisyklė</h2>
-
-        <form onSubmit={submitRecurringRule}>
-          <label>
-            Tipas
-            <select
-              name="type"
-              value={recurringForm.type}
-              onChange={changeRecurringForm}
-            >
-              <option value="expense">Išlaidos</option>
-              <option value="income">Pajamos</option>
-            </select>
-          </label>
-
-          <label>
-            Suma (EUR)
-            <input
-              name="amount"
-              type="number"
-              min="0.01"
-              step="0.01"
-              required
-              value={recurringForm.amount}
-              onChange={changeRecurringForm}
-            />
-          </label>
-
-          <label>
-            Kategorija
-            <input
-              name="category"
-              required
-              value={recurringForm.category}
-              onChange={changeRecurringForm}
-            />
-          </label>
-
-          <label>
-            Aprašymas
-            <input
-              name="description"
-              value={recurringForm.description}
-              onChange={changeRecurringForm}
-            />
-          </label>
-
-          <label>
-            Dažnis
-            <select
-              name="frequency"
-              value={recurringForm.frequency}
-              onChange={changeRecurringForm}
-            >
-              <option
-                value="weekly"
-                disabled={
-                  !clientSettings.allowedRecurringFrequencies.includes(
-                    'weekly',
-                  )
-                }
-              >
-                Kas savaitę
-              </option>
-              <option
-                value="monthly"
-                disabled={
-                  !clientSettings.allowedRecurringFrequencies.includes(
-                    'monthly',
-                  )
-                }
-              >
-                Kas mėnesį
-              </option>
-              <option
-                value="yearly"
-                disabled={
-                  !clientSettings.allowedRecurringFrequencies.includes(
-                    'yearly',
-                  )
-                }
-              >
-                Kas metus
-              </option>
-            </select>
-          </label>
-
-          <label>
-            Pradžios data
-            <input
-              name="startDate"
-              type="date"
-              required
-              value={recurringForm.startDate}
-              onChange={changeRecurringForm}
-            />
-          </label>
-
-          <label>
-            Pabaigos data (nebūtina)
-            <input
-              name="endDate"
-              type="date"
-              value={recurringForm.endDate}
-              onChange={changeRecurringForm}
-            />
-          </label>
-
-          <button type="submit">
-            Sukurti taisyklę
-          </button>
-        </form>
-        </section>
-      )}
-
-      <section className="panel">
-        <div className="section-heading">
-          <div>
-            <h2>Periodinės taisyklės</h2>
-            <p>Generuokite visas operacijas iki pasirinktos datos.</p>
-          </div>
-
-          {isAdmin && (
-            <div className="generate-controls">
-            <input
-              aria-label="Generuoti iki datos"
-              type="date"
-              value={throughDate}
-              onChange={changeThroughDate}
-            />
-
-            <button
-              type="button"
-              onClick={generateTransactions}
-            >
-              Generuoti
-            </button>
-            </div>
-          )}
-        </div>
-
-        {renderRules()}
-      </section>
-
-      <section className="panel">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Istorija</p>
-            <h2>Operacijos</h2>
-            <p>
-              Rodoma {visibleTransactions.length} iš {transactions.length}
-            </p>
-          </div>
-          <div className="filters">
-            <select
-              aria-label="Filtruoti pagal tipą"
-              value={typeFilter}
-              onChange={changeTypeFilter}
-            >
-              <option value="all">Visi tipai</option>
-              <option value="income">Pajamos</option>
-              <option value="expense">Išlaidos</option>
-            </select>
-            <input
-              aria-label="Filtruoti pagal kategoriją"
-              placeholder="Ieškoti kategorijos"
-              value={categoryFilter}
-              onChange={changeCategoryFilter}
-            />
-          </div>
-        </div>
-
-        <div className="table-wrap">
-          {isAdmin && selectedTransactionIds.length > 0 && (
-            <div className="bulk-actions">
-              <strong>
-                Pažymėta: {selectedTransactionIds.length}
-              </strong>
-              <button
-                className="danger-action-button"
-                type="button"
-                onClick={removeSelectedTransactions}
-              >
-                Ištrinti pažymėtas
-              </button>
-            </div>
-          )}
-
-          <table>
-            <thead>
-              <tr>
-                {isAdmin && (
-                  <th>
-                    <input
-                      className="selection-checkbox"
-                      type="checkbox"
-                      aria-label="Pažymėti visas matomas operacijas"
-                      checked={allVisibleSelected}
-                      onChange={toggleAllVisibleTransactions}
-                    />
-                  </th>
-                )}
-                <th>Data</th>
-                <th>Tipas</th>
-                <th>Kategorija</th>
-                <th>Aprašymas</th>
-                <th>Suma</th>
-                {isAdmin && <th>Veiksmai</th>}
-              </tr>
-            </thead>
-
-            <tbody>
-              {visibleTransactions.map(renderTransactionRow)}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <AppHeader session={session} logout={logout} />
+      <Navigation activePage={activePage} changePage={changePage} />
+      <StatusMessages message={message} error={error} />
+      {permissionMessage}
+      {pageContent}
     </main>
   )
 }
-
 export default App

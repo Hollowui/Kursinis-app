@@ -1,5 +1,7 @@
 # Budget Tracker SaaS prototipas
 
+III laboratorinio [architektūros dokumentas](docs/architecture.md) aprašo sistemos sandarą, SaaS veikimą, kokybės atributų bandymus, pakeitimus nuo I etapo ir AI panaudojimą.
+
 Tai asmeninių finansų valdymo prototipas, kuriame vieną sistemą naudoja kelios atskiros organizacijos (klientai). Vartotojas prisijungia el. paštu ir slaptažodžiu, o backend pagal pasirašytą JWT žetoną nustato jo klientą bei rolę. Vieno kliento vartotojas negali matyti ar keisti kito kliento duomenų.
 
 Pagrindinis scenarijus leidžia kurti pajamas, išlaidas ir periodinių operacijų taisykles. Sistema iki pasirinktos datos sugeneruoja periodines operacijas, apskaičiuoja kitą vykdymo datą ir nekuria dublikatų.
@@ -8,7 +10,7 @@ Pagrindinis scenarijus leidžia kurti pajamas, išlaidas ir periodinių operacij
 
 - Node.js 22 arba naujesnė LTS versija (projektas patikrintas su Node.js 24.13.0).
 - npm 10 arba naujesnė versija (projektas patikrintas su npm 11.6.2).
-- MongoDB Community Server.
+- MongoDB Community Server vietiniam paleidimui arba Docker Desktop su Compose konteineriniam paleidimui.
 - Moderni naršyklė.
 
 Express API ir sukompiliuotas frontend pateikiami adresu `http://localhost:3000`.
@@ -61,7 +63,7 @@ Sistema turi tris roles:
 - `member` kuria, redaguoja bei trina operacijas ir periodines taisykles;
 - `viewer` gali tik peržiūrėti savo organizacijos duomenis.
 
-Administratorius per API gali sukurti kitą vartotoją, pakeisti jo rolę arba jį išjungti. Sistema neleidžia išjungti ar pažeminti paskutinio aktyvaus organizacijos administratoriaus. Pakeitus vartotojo rolę arba jį išjungus, ankstesnis JWT MongoDB režime nebepriimamas.
+Administratorius nustatymų puslapyje arba per API gali sukurti kitą vartotoją, pakeisti jo rolę arba jį išjungti. Sistema neleidžia išjungti ar pažeminti paskutinio aktyvaus organizacijos administratoriaus. Pakeitus vartotojo rolę arba jį išjungus, ankstesnis JWT MongoDB režime nebepriimamas; reikia prisijungti iš naujo.
 
 Kliento ID nepriimamas iš frontend formos ar užklausos body. Backend jį paima tik iš patikrinto JWT žetono. Taip tas pats API saugiai aptarnauja kelis klientus.
 
@@ -91,7 +93,22 @@ Repository
 MongoDB / Mongoose
 ```
 
-`authentication` middleware patikrina JWT žetoną ir nustato vartotoją. `authorization` middleware patikrina rolę. Servisai vykdo validaciją ir verslo taisykles, o `repository` atlieka duomenų operacijas.
+`authentication` middleware patikrina JWT žetoną ir nustato vartotoją. `authorization` middleware patikrina rolę. Servisai vykdo validaciją ir verslo taisykles. Finansinių duomenų operacijos atliekamos per repository; registracijos ir vartotojų servisai šiuo metu kreipiasi į Mongoose modelius tiesiogiai.
+
+MongoDB režime API kiekvienai užklausai gauna vartotojo informaciją iš JWT ir patikrina aktyvumą bei rolę duomenų bazėje. Finansiniai duomenys ir kliento nustatymai skaitomi iš MongoDB. Ankstesnės užklausos sesijos serverio proceso atmintyje nereikia; kitas procesas su tuo pačiu `JWT_SECRET` ir ta pačia baze galėtų aptarnauti užklausą.
+
+## Sąsajos puslapiai ir datų reikšmė
+
+- **Dashboard:** balansas iki šiandien, šio mėnesio suvestinė iki šiandien ir atskiras būsimų operacijų sąrašas. Abi lentelės puslapiuojamos po 5 įrašus. Sumos skaičiuojamos iš visų atitinkamų įrašų.
+- **Operacijos:** rankinis kūrimas, redagavimas, filtravimas pagal tipą ir kategoriją, pavienis bei masinis trynimas.
+- **Biudžetai:** pasirinkto mėnesio kategorijos limitas, išlaidos iki šiandien imtinai, likutis ir panaudojimo juosta. Būsimos išlaidos dar neįtraukiamos. Pakartotinai išsaugojus tą pačią kategoriją atnaujinamas jos limitas.
+- **Periodinės operacijos:** taisyklės kūrimas, generavimas iki pasirinktos datos, taisyklės arba jos operacijų trynimas. Sukurti taisyklę ir sugeneruoti operacijas yra du atskiri veiksmai. Ištrynus taisyklės operacijas, kita data grąžinama į pradžios datą, todėl jas galima sugeneruoti iš naujo.
+- **Ataskaitos:** pasirinkto mėnesio sumos iki šiandien ir atskirai būsimos pajamos bei išlaidos. Kategorijų išlaidų lentelėje būsimos operacijos neįtraukiamos.
+- **Nustatymai:** klientui leidžiami dažniai ir administratoriui skirtas vartotojų valdymas.
+
+Dashboard ir ataskaitos šiandienos datą nustato pagal `Europe/Vilnius`. Operacijos laikomos praėjusiomis pagal datą; atskiro mokėjimo patvirtinimo ar banko integracijos nėra. Dashboard rodo tik jau išsaugotas operacijas, o ne iš taisyklių apskaičiuotas dar nesugeneruotas prognozes. Puslapiavimas yra sąsajoje – API kol kas grąžina visą kliento operacijų sąrašą.
+
+Dabartiniai ribojimai ir atitiktis kriterijams aprašyti [projekto patikroje](docs/requirements-review.md).
 
 Repository vis dar turi atminties saugyklos realizaciją, kuri naudojama automatiniuose testuose. Pilnam prisijungimo scenarijui naršyklėje šiuo etapu reikalinga MongoDB, nes vartotojų slaptažodžių maišos saugomos duomenų bazėje.
 
@@ -106,6 +123,18 @@ Repository vis dar turi atminties saugyklos realizaciją, kuri naudojama automat
 7. Prisijunkite kaip `viewer-a@budget.local`. Duomenys bus matomi, tačiau kūrimo, redagavimo ir trynimo veiksmai nebus leidžiami.
 
 ## Testai ir patikros
+
+Testų rūšys, jų failai, tikslūs laukiami rezultatai ir paleidimo komandos pateikti [testavimo apraše](docs/testing.md). Tai nėra visos sistemos naršyklės E2E testai.
+
+| Grupė | Komanda projekto šaknyje |
+| --- | --- |
+| Vienetiniai (funkcijos ir imituojamos priklausomybės) | `npm run test:unit --prefix backend` |
+| Modulių integraciniai (servisai ir atminties repository) | `npm run test:module --prefix backend` |
+| API integraciniai (Supertest ir Express, atminties saugykla) | `npm run test:api --prefix backend` |
+| Saugumo (vienetinių ir API scenarijų poaibis) | `npm run test:security --prefix backend` |
+| Tikra MongoDB integracija | `docker compose --profile test run --build --rm integration-test` |
+
+Išsamiems scenarijų pavadinimams prie npm komandos pridėkite `-- --reporter=verbose`. Kodo padengimas: `npm run test:coverage --prefix backend`; HTML rezultatas – `backend/coverage/index.html`. 
 
 Backend testai:
 
@@ -123,25 +152,7 @@ Tikras MongoDB scenarijus naudoja tik `budget_tracker_test` bazę. Jis sukuria d
 
 Paprasčiausia testą paleisti per Docker:
 
-`docker compose --profile test run --rm integration-test`
-
-Testą galima paleisti ir su lokalia MongoDB. PowerShell lange projekto kataloge vykdykite:
-
-```powershell
-$env:TEST_MONGODB_URI='mongodb://127.0.0.1:27017/budget_tracker_test'
-npm run test:mongo --prefix backend
-Remove-Item Env:TEST_MONGODB_URI
-```
-
-Saugumo patikra teste neleidžia naudoti kito bazės pavadinimo. Jei `TEST_MONGODB_URI` nenustatytas, įprasto `npm test` metu šis integracinis scenarijus praleidžiamas ir jokia MongoDB bazė neliečiama.
-
-2026-12-03 scenarijus patikrintas Docker aplinkoje: testas sėkmingai praėjo, o po jo `budget_tracker_test` bazės nebeliko. Pagrindinė `budget_tracker` bazė liko nepakeista.
-
-Saugumo bandymo scenarijai, sėkmės kriterijai, pakartojimo komanda ir faktinis rezultatas aprašyti [saugumo testavimo dokumente](docs/security-testing.md).
-
-Tik saugumo testai:
-
-`npm test --prefix backend -- src/security.test.js src/middleware/authentication.test.js src/services/authTokenService.test.js src/services/authService.test.js`
+`docker compose --profile test run --build --rm integration-test`
 
 ## API santrauka
 

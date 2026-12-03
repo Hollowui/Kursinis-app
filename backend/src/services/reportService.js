@@ -12,6 +12,9 @@ export async function getMonthlyReport(clientId, month) {
     }
 
     const transactions = await findTransactions(clientId.toString())
+    const today = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Vilnius',
+    }).format(new Date())
     const monthlyTransactions = transactions.filter(
         function includeTransaction(transaction) {
             return transaction.date.slice(0, 7) === month
@@ -19,9 +22,22 @@ export async function getMonthlyReport(clientId, month) {
     )
     let incomeCents = 0
     let expenseCents = 0
+    let futureIncomeCents = 0
+    let futureExpenseCents = 0
+    let futureTransactionCount = 0
     const categoryTotals = {}
 
     monthlyTransactions.forEach(function countTransaction(transaction) {
+        if (transaction.date.slice(0, 10) > today) {
+            futureTransactionCount += 1
+            if (transaction.type === 'income') {
+                futureIncomeCents += transaction.amountCents
+            } else {
+                futureExpenseCents += transaction.amountCents
+            }
+            return
+        }
+
         if (transaction.type === 'income') {
             incomeCents += transaction.amountCents
             return
@@ -49,7 +65,10 @@ export async function getMonthlyReport(clientId, month) {
         incomeCents: incomeCents,
         expenseCents: expenseCents,
         balanceCents: incomeCents - expenseCents,
-        transactionCount: monthlyTransactions.length,
+        transactionCount: monthlyTransactions.length - futureTransactionCount,
+        futureIncomeCents: futureIncomeCents,
+        futureExpenseCents: futureExpenseCents,
+        futureTransactionCount: futureTransactionCount,
         expensesByCategory: expensesByCategory,
     }
 }

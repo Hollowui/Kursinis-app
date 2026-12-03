@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { calculateNextMonthlyDate } from './calculateNextMonthlyDate.js'
 
-describe('calculateNextMonthlyDate', function () {
+describe('Vienetiniai: calculateNextMonthlyDate', function () {
     test('apskaičiuoja kitą įprastą mėnesio datą', function () {
         const currentDate = new Date(2026, 9, 1)
 

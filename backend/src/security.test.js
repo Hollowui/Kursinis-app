@@ -25,7 +25,7 @@ function createAuthorization(userId, clientId, role) {
     return 'Bearer ' + token
 }
 
-describe('SaaS saugumas', function () {
+describe('API integraciniai: SaaS saugumas', function () {
     let clientAAdminAuthorization
     let clientAMemberAuthorization
     let clientAViewerAuthorization

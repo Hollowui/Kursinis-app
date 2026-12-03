@@ -10,7 +10,7 @@ import {
     verifyAccessToken,
 } from './authTokenService.js'
 
-describe('authTokenService', function () {
+describe('Vienetiniai: JWT', function () {
     beforeEach(function () {
         process.env.JWT_SECRET =
             'test-only-secret-with-more-than-32-characters'

@@ -20,7 +20,7 @@ const MONTHLY_RULE = {
     startDate: '2027-01-31',
 }
 
-describe('recurringRuleService', function () {
+describe('Modulių integraciniai atmintyje: recurringRuleService', function () {
     beforeEach(function () {
         resetStore()
     })
