@@ -12,7 +12,26 @@ Pagrindinis modulis šiame veiksme naudoja III etapo sprendimus: prisijungusio n
 
 ### Sistemos schema
 
-![Sistemos schema: naudotojas, React sąsaja, API, prieigos patikros, periodinių operacijų servisas, datų funkcijos, repository ir MongoDB](images/architecture.svg)
+```mermaid
+flowchart TD
+    U["Naudotojas"] --> F["React forma"]
+    F -->|"JSON ir Bearer JWT"| API["Express API"]
+    API --> AUTH["JWT ir aktyvaus naudotojo patikra"]
+    AUTH --> ROLE["Admin arba member rolės patikra"]
+    ROLE --> S["Periodinių operacijų servisas"]
+
+    S -->|"Kliento nustatymai ir taisyklės"| R["Repository"]
+    R --> DB[("MongoDB")]
+    DB --> R
+    R --> S
+
+    S -->|"Datos ir dažnis"| D["Datų skaičiavimo funkcijos"]
+    D -->|"Kita vykdymo data"| S
+
+    S -->|"Naujos operacijos ir kita data"| R
+    S -->|"Rezultatas arba validacijos klaida"| API
+    API -->|"JSON"| F
+```
 
 Užklausos kelias rodomas iš viršaus žemyn. Atsakymas grąžinamas iš serviso per API į sąsają. Autentifikacijos metu vartotojo aktyvumas ir aktuali rolė taip pat tikrinami MongoDB.
 
