@@ -155,4 +155,50 @@ Frontend šią antraštę prideda automatiškai po sėkmingo prisijungimo.
 
 ## Docker
 
-Docker konfigūracija šiame etape dar nepridėta. Tai bus kitas atskiras projekto blokas.
+Docker aplinką sudaro du servisai:
+
+- `app` – Node.js backend ir sukompiliuotas React frontend;
+- `mongo` – MongoDB 8 su išliekančiu `mongo_data` volume.
+
+MongoDB portas nėra atveriamas už Docker tinklo ribų. Aplikacija pasiekiama adresu `http://localhost:3000`. Compose palaukia MongoDB healthcheck rezultato ir tik tada paleidžia aplikaciją.
+
+### Paruošimas
+
+Įdiekite ir paleiskite [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/).
+
+Nukopijuokite `.env.example` į `.env` ir pakeiskite visas `replace-with-...` reikšmes. Docker režimui papildomai reikalingi:
+
+```env
+MONGO_ROOT_USERNAME=budget_admin
+MONGO_ROOT_PASSWORD=replace-with-local-mongo-password
+```
+
+MongoDB slaptažodžiui šiame lokaliame prototipe naudokite raides, skaičius, brūkšnelį arba pabraukimą, kad jo nereikėtų papildomai URL koduoti.
+
+### Paleidimas
+
+Sukurti image ir paleisti abu servisus:
+
+`docker compose up --build`
+
+Paleisti fone:
+
+`docker compose up --build -d`
+
+Patikrinti servisų būseną:
+
+`docker compose ps`
+
+Peržiūrėti aplikacijos žurnalą:
+
+`docker compose logs -f app`
+
+Sustabdyti ir pašalinti konteinerius, išsaugant MongoDB duomenis:
+
+`docker compose down`
+
+Komanda `docker compose down -v` papildomai ištrina `mongo_data` volume ir visus jame esančius projekto duomenis, todėl ją naudokite tik tada, kai tikrai norite pradėti su tuščia duomenų baze.
+
+### Image sandara
+
+`Dockerfile` naudoja kelis etapus. Pirmame sukompiliuojamas frontend, antrame įdiegiamos tik backend production priklausomybės, o galutiniame image paliekami tik paleidimui reikalingi failai. Aplikacija konteineryje veikia ne `root` vartotoju, turi tik skaitymui skirtą failų sistemą ir neturi nereikalingų Linux teisių.
