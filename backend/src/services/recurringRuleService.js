@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { calculateNextOccurrence } from '../domain/calculateNextOccurrence.js'
 import {
     deleteRecurringRuleRecord,
+    findClientById,
     findRecurringRules,
     deleteTransactionsByRule,
     insertRecurringRule,
@@ -92,17 +93,26 @@ function validateRule(input) {
         }
     }
 
+    let description = ''
+
+    if (typeof input.description === 'string') {
+        description = input.description.trim()
+    }
+
+    let formattedEndDate = null
+
+    if (endDate) {
+        formattedEndDate = formatDateOnly(endDate)
+    }
+
     return {
         type: input.type,
         amountCents: input.amountCents,
         category: input.category.trim(),
-        description:
-            typeof input.description === 'string'
-                ? input.description.trim()
-                : '',
+        description: description,
         frequency: input.frequency,
         startDate: formatDateOnly(startDate),
-        endDate: endDate ? formatDateOnly(endDate) : null,
+        endDate: formattedEndDate,
         active: input.active !== false,
     }
 }
@@ -144,9 +154,25 @@ export async function deleteRecurringRule(clientId, ruleId) {
 
 export async function createRecurringRule(clientId, input) {
     const ruleData = validateRule(input)
+    const normalizedClientId = normalizeClientId(clientId)
+    const client = await findClientById(normalizedClientId)
+
+    if (!client) {
+        return null
+    }
+
+    const allowedFrequencies =
+        client.settings.allowedRecurringFrequencies
+
+    if (!allowedFrequencies.includes(ruleData.frequency)) {
+        throw new ValidationError(
+            'Šio kliento nustatymai neleidžia pasirinkto dažnio',
+        )
+    }
+
     const rule = {
         id: randomUUID(),
-        clientId: normalizeClientId(clientId),
+        clientId: normalizedClientId,
         ...ruleData,
         nextOccurrenceDate: ruleData.startDate,
     }
@@ -193,9 +219,11 @@ export async function generateDueTransactions(clientId, throughDateValue) {
         }
 
         const startDate = parseDateOnly(rule.startDate, 'Pradžios data')
-        const endDate = rule.endDate
-            ? parseDateOnly(rule.endDate, 'Pabaigos data')
-            : null
+        let endDate = null
+
+        if (rule.endDate) {
+            endDate = parseDateOnly(rule.endDate, 'Pabaigos data')
+        }
         let occurrenceDate = parseDateOnly(
             rule.nextOccurrenceDate,
             'Kita vykdymo data',

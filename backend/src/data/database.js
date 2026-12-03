@@ -1,7 +1,9 @@
- import dotenv from 'dotenv'
+import dotenv from 'dotenv'
 import mongoose from 'mongoose'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import bcrypt from 'bcryptjs'
+import { User } from '../models/User.js'
 import {
     CLIENT_A_ID,
     CLIENT_B_ID,
@@ -20,6 +22,56 @@ dotenv.config({
 
 export function isDatabaseConnected() {
     return mongoose.connection.readyState === 1
+}
+
+async function seedDemoUsers() {
+    const demoPassword = process.env.DEMO_USER_PASSWORD
+
+    if (!demoPassword) {
+        throw new Error(
+            'MongoDB režimui būtinas DEMO_USER_PASSWORD',
+        )
+    }
+
+    const passwordHash = await bcrypt.hash(demoPassword, 10)
+
+    const demoUsers = [
+        {
+            clientId: CLIENT_A_ID,
+            email: 'admin-a@budget.local',
+            role: 'admin',
+        },
+        {
+            clientId: CLIENT_A_ID,
+            email: 'viewer-a@budget.local',
+            role: 'viewer',
+        },
+        {
+            clientId: CLIENT_B_ID,
+            email: 'admin-b@budget.local',
+            role: 'admin',
+        },
+    ]
+
+    for (const userData of demoUsers) {
+        await User.updateOne(
+            {
+                email: userData.email,
+            },
+            {
+                $setOnInsert: {
+                    clientId: userData.clientId,
+                    email: userData.email,
+                    passwordHash: passwordHash,
+                    role: userData.role,
+                    active: true,
+                },
+            },
+            {
+                upsert: true,
+            },
+        )
+    }
 }
 
 export async function connectDatabase() {
@@ -64,6 +116,25 @@ export async function seedDatabase() {
         },
         { upsert: true },
     )
+
+    await Client.updateMany(
+        {
+            'settings.allowedRecurringFrequencies': {
+                $exists: false,
+            },
+        },
+        {
+            $set: {
+                'settings.allowedRecurringFrequencies': [
+                    'weekly',
+                    'monthly',
+                    'yearly',
+                ],
+            },
+        },
+    )
+
+    await seedDemoUsers()
 
     const transactionCount = await Transaction.countDocuments()
 

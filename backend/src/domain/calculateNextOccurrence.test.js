@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { calculateNextOccurrence } from './calculateNextOccurrence.js'
 
-describe('calculateNextOccurrence', function () {
+describe('Vienetiniai: calculateNextOccurrence', function () {
     test('prideda 7 dienas savaitinei taisyklei', function () {
         const startDate = new Date(2026, 9, 10)
 
@@ -71,3 +71,4 @@ describe('calculateNextOccurrence', function () {
         }).toThrow('Nepalaikomas pasikartojimo dažnis: daily')
     })
 })
+

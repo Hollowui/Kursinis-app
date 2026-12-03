@@ -9,7 +9,7 @@ import {
     updateTransaction,
 } from './transactionService.js'
 
-describe('transactionService', function () {
+describe('Modulių integraciniai atmintyje: transactionService', function () {
     beforeEach(function () {
         resetStore()
     })

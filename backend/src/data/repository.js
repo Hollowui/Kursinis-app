@@ -14,6 +14,12 @@ function serializeTransaction(transaction) {
         return transaction
     }
 
+    let recurringRuleId
+
+    if (transaction.recurringRuleId) {
+        recurringRuleId = transaction.recurringRuleId.toString()
+    }
+
     return {
         id: transaction._id.toString(),
         clientId: transaction.clientId.toString(),
@@ -22,9 +28,7 @@ function serializeTransaction(transaction) {
         category: transaction.category,
         description: transaction.description,
         date: new Date(transaction.date).toISOString(),
-        recurringRuleId: transaction.recurringRuleId
-            ? transaction.recurringRuleId.toString()
-            : undefined,
+        recurringRuleId: recurringRuleId,
         occurrenceDate: transaction.occurrenceDate || undefined,
     }
 }
@@ -53,30 +57,75 @@ function serializeRule(rule) {
     }
 }
 
-export async function getClients() {
-    if (!isDatabaseConnected()) {
-        return store.clients
+function serializeClient(client) {
+    if (!client) {
+        return null
     }
 
-    const clients = await Client.find().sort({ name: 1 }).lean()
+    if (!client._id) {
+        return client
+    }
 
-    return clients.map(function serializeClient(client) {
-        return {
-            id: client._id.toString(),
-            name: client.name,
-        }
-    })
+    let allowedFrequencies = ['weekly', 'monthly', 'yearly']
+
+    if (
+        client.settings &&
+        Array.isArray(client.settings.allowedRecurringFrequencies)
+    ) {
+        allowedFrequencies =
+            client.settings.allowedRecurringFrequencies
+    }
+
+    return {
+        id: client._id.toString(),
+        name: client.name,
+        code: client.code,
+        settings: {
+            allowedRecurringFrequencies: allowedFrequencies,
+        },
+    }
 }
 
-export async function clientExists(clientId) {
+export async function findClientById(clientId) {
     if (!isDatabaseConnected()) {
-        return store.clients.some(function findClient(client) {
+        return store.clients.find(function findClient(client) {
             return client.id === clientId
-        })
+        }) || null
     }
 
-    const client = await Client.exists({ _id: clientId })
-    return Boolean(client)
+    if (!mongoose.isValidObjectId(clientId)) {
+        return null
+    }
+
+    const client = await Client.findById(clientId).lean()
+    return serializeClient(client)
+}
+
+export async function updateClientSettingsRecord(clientId, settings) {
+    if (!isDatabaseConnected()) {
+        const client = store.clients.find(function findClient(client) {
+            return client.id === clientId
+        })
+
+        if (!client) {
+            return null
+        }
+
+        client.settings = settings
+        return client
+    }
+
+    if (!mongoose.isValidObjectId(clientId)) {
+        return null
+    }
+
+    const client = await Client.findByIdAndUpdate(
+        clientId,
+        { settings: settings },
+        { new: true, runValidators: true },
+    ).lean()
+
+    return serializeClient(client)
 }
 
 export async function findTransactions(clientId) {

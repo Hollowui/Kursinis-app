@@ -1,5 +1,6 @@
 import express from 'express'
-import { requireClientContext } from '../middleware/clientContext.js'
+import { authenticateUser } from '../middleware/authentication.js'
+import { requireFinancialEditor } from '../middleware/authorization.js'
 import {
     createTransaction,
     deleteTransaction,
@@ -11,7 +12,7 @@ import {
 
 export const transactionRouter = express.Router()
 
-transactionRouter.use(requireClientContext)
+transactionRouter.use(authenticateUser)
 
 transactionRouter.get('/', async function getTransactions(request, response) {
     const transactions = await listTransactions(
@@ -21,27 +22,32 @@ transactionRouter.get('/', async function getTransactions(request, response) {
     response.json({ transactions })
 })
 
-transactionRouter.post('/', async function postTransaction(request, response) {
-    try {
-        const transaction = await createTransaction(
-            request.clientId,
-            request.body,
-        )
+transactionRouter.post(
+    '/',
+    requireFinancialEditor,
+    async function postTransaction(request, response) {
+        try {
+            const transaction = await createTransaction(
+                request.clientId,
+                request.body,
+            )
 
-        response.status(201).json({ transaction })
-    } catch (error) {
-        if (error instanceof ValidationError) {
-            return response.status(400).json({
-                error: error.message,
-            })
+            response.status(201).json({ transaction })
+        } catch (error) {
+            if (error instanceof ValidationError) {
+                return response.status(400).json({
+                    error: error.message,
+                })
+            }
+
+            throw error
         }
-
-        throw error
-    }
-})
+    },
+)
 
 transactionRouter.patch(
     '/:transactionId',
+    requireFinancialEditor,
     async function patchTransaction(request, response) {
         try {
             const transaction = await updateTransaction(
@@ -71,6 +77,7 @@ transactionRouter.patch(
 
 transactionRouter.delete(
     '/bulk',
+    requireFinancialEditor,
     async function removeTransactions(request, response) {
         try {
             const deletedCount = await deleteTransactions(
@@ -93,6 +100,7 @@ transactionRouter.delete(
 
 transactionRouter.delete(
     '/:transactionId',
+    requireFinancialEditor,
     async function removeTransaction(request, response) {
         const deleted = await deleteTransaction(
             request.clientId,

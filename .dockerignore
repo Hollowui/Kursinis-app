@@ -1,0 +1,8 @@
+.git
+.gitignore
+.idea
+.env
+**/node_modules
+**/dist
+**/*.log
+coverage
