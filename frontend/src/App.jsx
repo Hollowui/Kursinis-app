@@ -756,23 +756,30 @@ function App() {
     )
   }
 
+  let authTitle = 'Registracija'
+  let authDescription =
+    'Sukurkite organizaciją ir administratoriaus paskyrą.'
+  let loginButtonClass = ''
+  let registerButtonClass = 'active'
+
+  if (authMode === 'login') {
+    authTitle = 'Prisijungimas'
+    authDescription = 'Prisijunkite savo organizacijos naudotoju.'
+    loginButtonClass = 'active'
+    registerButtonClass = ''
+  }
+
   if (!session) {
     return (
       <main className="login-page">
         <section className="login-card">
           <p className="eyebrow">Budget Tracker SaaS</p>
-          <h1>
-            {authMode === 'login' ? 'Prisijungimas' : 'Registracija'}
-          </h1>
-          <p>
-            {authMode === 'login'
-              ? 'Prisijunkite savo organizacijos naudotoju.'
-              : 'Sukurkite organizaciją ir administratoriaus paskyrą.'}
-          </p>
+          <h1>{authTitle}</h1>
+          <p>{authDescription}</p>
 
           <div className="auth-switch">
             <button
-              className={authMode === 'login' ? 'active' : ''}
+              className={loginButtonClass}
               type="button"
               data-auth-mode="login"
               onClick={changeAuthMode}
@@ -780,7 +787,7 @@ function App() {
               Prisijungti
             </button>
             <button
-              className={authMode === 'register' ? 'active' : ''}
+              className={registerButtonClass}
               type="button"
               data-auth-mode="register"
               onClick={changeAuthMode}
@@ -911,6 +918,22 @@ function App() {
       return selectedTransactionIds.includes(transaction.id)
     })
 
+  let roleName = 'peržiūra'
+
+  if (session.user.role === 'admin') {
+    roleName = 'administratorius'
+  } else if (session.user.role === 'member') {
+    roleName = 'narys'
+  }
+
+  let transactionFormTitle = 'Nauja operacija'
+  let transactionSubmitText = 'Pridėti operaciją'
+
+  if (editingTransactionId) {
+    transactionFormTitle = 'Redaguoti operaciją'
+    transactionSubmitText = 'Išsaugoti'
+  }
+
   return (
     <main>
       <header>
@@ -923,9 +946,7 @@ function App() {
           <div>
             <strong>{session.user.client.name}</strong>
             <span>{session.user.email}</span>
-            <span>
-              Rolė: {isAdmin ? 'administratorius' : 'peržiūra'}
-            </span>
+            <span>Rolė: {roleName}</span>
           </div>
           <button
             className="secondary-button"
@@ -1026,11 +1047,7 @@ function App() {
         <div className="section-heading">
           <div>
             <p className="eyebrow">Kasdienės operacijos</p>
-            <h2>
-              {editingTransactionId
-                ? 'Redaguoti operaciją'
-                : 'Nauja operacija'}
-            </h2>
+            <h2>{transactionFormTitle}</h2>
           </div>
           {editingTransactionId && (
             <button
@@ -1099,9 +1116,7 @@ function App() {
             />
           </label>
 
-          <button type="submit">
-            {editingTransactionId ? 'Išsaugoti' : 'Pridėti operaciją'}
-          </button>
+          <button type="submit">{transactionSubmitText}</button>
         </form>
         </section>
       )}

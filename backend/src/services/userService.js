@@ -27,9 +27,12 @@ function normalizeEmail(email) {
 
 function validateNewUser(input) {
     const email = normalizeEmail(input.email)
-    const password = typeof input.password === 'string'
-        ? input.password
-        : ''
+    let password = ''
+
+    if (typeof input.password === 'string') {
+        password = input.password
+    }
+
     const role = input.role || 'member'
 
     if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
@@ -170,5 +173,9 @@ export async function updateClientUser(clientId, userId, input) {
         },
     ).lean()
 
-    return updatedUser ? serializeUser(updatedUser) : null
+    if (!updatedUser) {
+        return null
+    }
+
+    return serializeUser(updatedUser)
 }

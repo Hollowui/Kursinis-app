@@ -30,13 +30,18 @@ function createClientCode(organizationName) {
 }
 
 function validateRegistrationInput(input) {
-    const organizationName = typeof input.organizationName === 'string'
-        ? input.organizationName.trim()
-        : ''
+    let organizationName = ''
+
+    if (typeof input.organizationName === 'string') {
+        organizationName = input.organizationName.trim()
+    }
+
     const email = normalizeEmail(input.email)
-    const password = typeof input.password === 'string'
-        ? input.password
-        : ''
+    let password = ''
+
+    if (typeof input.password === 'string') {
+        password = input.password
+    }
 
     if (organizationName.length < 2 || organizationName.length > 100) {
         throw new RegistrationValidationError(

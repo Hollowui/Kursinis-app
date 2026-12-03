@@ -16,8 +16,41 @@ const frontendDirectory = resolve(
     '../../frontend/dist',
 )
 
-app.use(cors())
-app.use(express.json())
+const allowedOrigin = process.env.CORS_ORIGIN || 'http://localhost:3000'
+
+function checkCorsOrigin(origin, callback) {
+    if (!origin || origin === allowedOrigin) {
+        return callback(null, true)
+    }
+
+    callback(null, false)
+}
+
+app.disable('x-powered-by')
+
+app.use(cors({ origin: checkCorsOrigin }))
+app.use(express.json({ limit: '100kb' }))
+app.use(function addSecurityHeaders(request, response, next) {
+    response.set({
+        'Content-Security-Policy': [
+            "default-src 'self'",
+            "base-uri 'self'",
+            "connect-src 'self'",
+            "font-src 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+            "img-src 'self' data:",
+            "object-src 'none'",
+            "script-src 'self'",
+            "style-src 'self' 'unsafe-inline'",
+        ].join('; '),
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+    })
+
+    next()
+})
 
 app.get('/api/health', (request, response) => {
     response.json({
@@ -53,6 +86,12 @@ app.use((request, response, next) => {
 })
 
 app.use((error, request, response, next) => {
+    if (error && error.type === 'entity.too.large') {
+        return response.status(413).json({
+            error: 'Užklausos duomenys yra per dideli',
+        })
+    }
+
     console.error(error)
 
     response.status(500).json({

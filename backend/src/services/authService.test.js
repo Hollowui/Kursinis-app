@@ -59,6 +59,8 @@ describe('registracija', function () {
             organizationName: 'Mano įmonė',
             email: 'ADMIN@IMONE.LT',
             password: 'slaptazodis123',
+            role: 'viewer',
+            clientId: '000000000000000000000999',
         })
 
         expect(createUser).toHaveBeenCalledOnce()

@@ -17,6 +17,19 @@ COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev
 
 
+FROM node:22-alpine AS backend-test
+
+WORKDIR /app/backend
+
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci
+
+COPY backend/src ./src
+COPY backend/vitest.config.js ./vitest.config.js
+
+CMD ["npm", "run", "test:mongo"]
+
+
 FROM node:22-alpine AS application
 
 WORKDIR /app

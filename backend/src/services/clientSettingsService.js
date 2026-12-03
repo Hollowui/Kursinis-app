@@ -46,5 +46,9 @@ export async function updateClientSettings(clientId, input) {
         },
     )
 
-    return client ? client.settings : null
+    if (!client) {
+        return null
+    }
+
+    return client.settings
 }

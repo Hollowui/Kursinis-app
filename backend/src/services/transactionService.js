@@ -38,9 +38,11 @@ function validateTransaction(input) {
         throw new ValidationError('Kategorija yra privaloma')
     }
 
-    const dateMatch = typeof input.date === 'string'
-        ? DATE_ONLY_PATTERN.exec(input.date)
-        : null
+    let dateMatch = null
+
+    if (typeof input.date === 'string') {
+        dateMatch = DATE_ONLY_PATTERN.exec(input.date)
+    }
 
     if (!dateMatch) {
         throw new ValidationError('Operacijos data yra netinkama')
@@ -59,14 +61,17 @@ function validateTransaction(input) {
         throw new ValidationError('Operacijos data yra netinkama')
     }
 
+    let description = ''
+
+    if (typeof input.description === 'string') {
+        description = input.description.trim()
+    }
+
     return {
         type: input.type,
         amountCents: input.amountCents,
         category: input.category.trim(),
-        description:
-            typeof input.description === 'string'
-                ? input.description.trim()
-                : '',
+        description: description,
         date: date.toISOString(),
     }
 }

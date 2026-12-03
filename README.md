@@ -21,11 +21,13 @@ Nukopijuokite `.env.example` į `.env` ir pakeiskite pavyzdines reikšmes:
 MONGODB_URI=mongodb://127.0.0.1:27017/budget_tracker
 JWT_SECRET=replace-with-a-long-random-secret
 DEMO_USER_PASSWORD=replace-with-demo-password
+CORS_ORIGIN=http://localhost:3000
 ```
 
 - `MONGODB_URI` nurodo MongoDB duomenų bazę.
 - `JWT_SECRET` naudojamas prisijungimo žetonams pasirašyti. Realiame projekte tai turi būti ilga ir slapta reikšmė.
 - `DEMO_USER_PASSWORD` yra visų automatiškai sukuriamų demonstracinių vartotojų slaptažodis.
+- `CORS_ORIGIN` nurodo naršyklės adresą, kuriam leidžiama kreiptis į API iš kitos kilmės.
 
 `.env` failas nėra keliamas į Git. `.env.example` turi tik reikalingų kintamųjų pavadinimus ir saugias pavyzdines reikšmes.
 
@@ -115,6 +117,32 @@ Visa automatinė patikra – backend testai, frontend lint ir production build:
 
 Testai tikrina periodinių datų skaičiavimą, įvesties validaciją, dublikatų prevenciją, operacijų valdymą, klientų duomenų izoliaciją, JWT autentifikaciją, trijų rolių teises, vartotojų valdymą, mėnesio biudžetus, ataskaitas ir atskirus klientų nustatymus.
 
+### Integracinis testas su atskira MongoDB baze
+
+Tikras MongoDB scenarijus naudoja tik `budget_tracker_test` bazę. Jis sukuria du klientus, abiem sugeneruoja periodines operacijas, pakartoja generavimą, patikrina dublikatų nebuvimą ir klientų duomenų izoliaciją. Testo pabaigoje pašalinama tik `budget_tracker_test` bazė.
+
+Paprasčiausia testą paleisti per Docker:
+
+`docker compose --profile test run --rm integration-test`
+
+Testą galima paleisti ir su lokalia MongoDB. PowerShell lange projekto kataloge vykdykite:
+
+```powershell
+$env:TEST_MONGODB_URI='mongodb://127.0.0.1:27017/budget_tracker_test'
+npm run test:mongo --prefix backend
+Remove-Item Env:TEST_MONGODB_URI
+```
+
+Saugumo patikra teste neleidžia naudoti kito bazės pavadinimo. Jei `TEST_MONGODB_URI` nenustatytas, įprasto `npm test` metu šis integracinis scenarijus praleidžiamas ir jokia MongoDB bazė neliečiama.
+
+2026-12-03 scenarijus patikrintas Docker aplinkoje: testas sėkmingai praėjo, o po jo `budget_tracker_test` bazės nebeliko. Pagrindinė `budget_tracker` bazė liko nepakeista.
+
+Saugumo bandymo scenarijai, sėkmės kriterijai, pakartojimo komanda ir faktinis rezultatas aprašyti [saugumo testavimo dokumente](docs/security-testing.md).
+
+Tik saugumo testai:
+
+`npm test --prefix backend -- src/security.test.js src/middleware/authentication.test.js src/services/authTokenService.test.js src/services/authService.test.js`
+
 ## API santrauka
 
 Vieši endpoint'ai:
@@ -159,6 +187,8 @@ Docker aplinką sudaro du servisai:
 
 - `app` – Node.js backend ir sukompiliuotas React frontend;
 - `mongo` – MongoDB 8 su išliekančiu `mongo_data` volume.
+
+Testavimo profilyje papildomai naudojamas laikinas `integration-test` konteineris. Jis įdiegia backend testavimo priklausomybes, paleidžia MongoDB integracinį scenarijų ir po testo yra pašalinamas.
 
 MongoDB portas nėra atveriamas už Docker tinklo ribų. Aplikacija pasiekiama adresu `http://localhost:3000`. Compose palaukia MongoDB healthcheck rezultato ir tik tada paleidžia aplikaciją.
 

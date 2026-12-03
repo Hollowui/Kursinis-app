@@ -14,6 +14,12 @@ function serializeTransaction(transaction) {
         return transaction
     }
 
+    let recurringRuleId
+
+    if (transaction.recurringRuleId) {
+        recurringRuleId = transaction.recurringRuleId.toString()
+    }
+
     return {
         id: transaction._id.toString(),
         clientId: transaction.clientId.toString(),
@@ -22,9 +28,7 @@ function serializeTransaction(transaction) {
         category: transaction.category,
         description: transaction.description,
         date: new Date(transaction.date).toISOString(),
-        recurringRuleId: transaction.recurringRuleId
-            ? transaction.recurringRuleId.toString()
-            : undefined,
+        recurringRuleId: recurringRuleId,
         occurrenceDate: transaction.occurrenceDate || undefined,
     }
 }

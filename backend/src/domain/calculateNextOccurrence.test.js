@@ -71,3 +71,4 @@ describe('calculateNextOccurrence', function () {
         }).toThrow('Nepalaikomas pasikartojimo dažnis: daily')
     })
 })
+

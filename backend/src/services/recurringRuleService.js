@@ -93,17 +93,26 @@ function validateRule(input) {
         }
     }
 
+    let description = ''
+
+    if (typeof input.description === 'string') {
+        description = input.description.trim()
+    }
+
+    let formattedEndDate = null
+
+    if (endDate) {
+        formattedEndDate = formatDateOnly(endDate)
+    }
+
     return {
         type: input.type,
         amountCents: input.amountCents,
         category: input.category.trim(),
-        description:
-            typeof input.description === 'string'
-                ? input.description.trim()
-                : '',
+        description: description,
         frequency: input.frequency,
         startDate: formatDateOnly(startDate),
-        endDate: endDate ? formatDateOnly(endDate) : null,
+        endDate: formattedEndDate,
         active: input.active !== false,
     }
 }
@@ -210,9 +219,11 @@ export async function generateDueTransactions(clientId, throughDateValue) {
         }
 
         const startDate = parseDateOnly(rule.startDate, 'Pradžios data')
-        const endDate = rule.endDate
-            ? parseDateOnly(rule.endDate, 'Pabaigos data')
-            : null
+        let endDate = null
+
+        if (rule.endDate) {
+            endDate = parseDateOnly(rule.endDate, 'Pabaigos data')
+        }
         let occurrenceDate = parseDateOnly(
             rule.nextOccurrenceDate,
             'Kita vykdymo data',

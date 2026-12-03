@@ -51,9 +51,11 @@ export async function listBudgets(clientId, month) {
 
 export async function setBudget(clientId, input) {
     const month = validateMonth(input.month)
-    const category = typeof input.category === 'string'
-        ? input.category.trim()
-        : ''
+    let category = ''
+
+    if (typeof input.category === 'string') {
+        category = input.category.trim()
+    }
 
     if (category === '' || category.length > 100) {
         throw new BudgetValidationError(

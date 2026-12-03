@@ -15,7 +15,7 @@ services:
           --username "$$MONGO_INITDB_ROOT_USERNAME"
           --password "$$MONGO_INITDB_ROOT_PASSWORD"
           --authenticationDatabase admin
-          --eval "quit(db.adminCommand('ping').ok ? 0 : 2)"
+          --eval "if (db.adminCommand('ping').ok) { quit(0) } quit(2)"
       interval: 5s
       timeout: 5s
       retries: 12
@@ -35,6 +35,7 @@ services:
       MONGODB_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/budget_tracker?authSource=admin
       JWT_SECRET: ${JWT_SECRET:?Nustatykite JWT_SECRET .env faile}
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?Nustatykite DEMO_USER_PASSWORD .env faile}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
     ports:
       - "3000:3000"
     read_only: true
@@ -58,6 +59,23 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+
+  integration-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: backend-test
+    profiles:
+      - test
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      TEST_MONGODB_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/budget_tracker_test?authSource=admin
+    command:
+      - npm
+      - run
+      - test:mongo
 
 volumes:
   mongo_data:
